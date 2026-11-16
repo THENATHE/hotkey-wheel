@@ -1,5 +1,16 @@
 # Changes
 
+## 1.3.0+26.3
+
+- **Shulker box wheels:** **Open shulker box…** is now **Shulker boxes**, a wheel of shulker boxes only; ender chests are no longer listed in it. Two new actions, **Shulker boxes in the inventory** (hotbar, inventory and offhand) and **Shulker boxes in the ender chest**, list only the boxes in that place. The ender chest's boxes are only listed while you carry an ender chest, and the ender chest's wheel is unavailable when the server has switched nested opening off. Slots saved by 1.2 with Open shulker box… keep their setting and open the new Shulker boxes wheel.
+- Boxes are sorted A to Z by name, without regard to case, and boxes with the same name by slot in the order the inventory screen shows them: the three inventory rows, the hotbar, the offhand, then the ender chest's rows. The hovered box is named by its place, such as **Inventory row 2, slot 4**, **Hotbar slot 3**, **Offhand** or **Ender chest row 1, slot 9**.
+- With nothing to list, each wheel says so above the hotbar: "No shulker boxes within reach.", "…in the inventory." or "…in the ender chest.". When no ender chest is carried, the first and last add "Carry an ender chest to reach the boxes inside it."
+- The three shulker box actions are marked » in the wheel like folders, and their hovered name ends in », since each opens a wheel of its own. The control chooser notes "opens a wheel of them".
+- **Open ender chest** stays a plain button and now opens your ender chest through the one with the shortest path: one carried straight in the inventory wins over one inside a shulker box or bundle.
+- The box wheel's check for a changed inventory no longer copies the whole inventory every tick; it only compares a slot whose stack has been replaced.
+- Works with every Vanilla+ Features release of protocol 1. Vanilla+ Features 1.1.1 sends each listed box without its contents, which makes the list much smaller; 1.1.0 and earlier, which send them, work as before.
+- Verified in a game across the full matrix with Vanilla++ 1.5.3, Buildprint 0.1.41 and Blocktone for Buildprint 0.1.41, each with a restart, and against dedicated servers running Vanilla+ Features 1.1.1 and 1.1.0. See [QA.md](QA.md).
+
 ## 1.2.1+26.3
 
 - Fix: with Vanilla+ Features installed on the client as well, Hotkey Wheel took the three messages both mods listen for, so Vanilla+ Features' own client never heard the server. Its tooltip hint, opening from the creative inventory and its refusal messages stopped working. Hotkey Wheel now starts listening once every mod has started and passes each message on to the receiver already there, so both mods hear the server. Its request numbers also start far above the ones Vanilla+ Features' client uses on the same connection, so neither mod takes the other's answer for its own.

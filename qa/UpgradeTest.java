@@ -6,9 +6,12 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.thenathe.hotkeywheel.ControlPickerScreen;
+import com.thenathe.hotkeywheel.HotkeyWheelClient;
+import com.thenathe.hotkeywheel.WheelActions;
 import com.thenathe.hotkeywheel.WheelConfig;
 import com.thenathe.hotkeywheel.WheelEditorScreen;
 import com.thenathe.hotkeywheel.WheelIcons;
+import com.thenathe.hotkeywheel.look.Accent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,8 +29,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 
 /**
- * Settings files written by the 1.0.11 and 1.1.1 releases themselves (UpgradeSourceTest, run with those JARs)
- * load in this release, survive the new editor's Save byte for byte, and take the new icons and settings.
+ * Settings files written by the 1.0.11, 1.1.1 and 1.2.1 releases themselves (UpgradeSourceTest, run with those
+ * JARs) load in this release, survive the new editor's Save byte for byte, and take the new icons and settings.
  */
 public final class UpgradeTest implements FabricClientGameTest {
     private final List<String> checks = new ArrayList<>();
@@ -67,7 +70,7 @@ public final class UpgradeTest implements FabricClientGameTest {
                 files = listing.filter(path -> path.getFileName().toString().startsWith("settings-")).sorted().toList();
             }
             report.put("files", files.stream().map(path -> path.getFileName().toString()).toList());
-            check(files.size() == 2, "Settings written by 1.0.11 and 1.1.1 are both present: " + files);
+            check(files.size() == 3, "Settings written by 1.0.11, 1.1.1 and 1.2.1 are all present: " + files);
             context.runOnClient(client -> {
                 original[0] = WheelConfig.get().copy();
                 client.options.guiScale().set(2);
@@ -122,6 +125,15 @@ public final class UpgradeTest implements FabricClientGameTest {
             check(builder.entries.get(1).holdAction && builder.entries.get(2).control.equals("toolpouch:slot_toggle/3")
                             && builder.entries.get(2).icon.equals("minecraft:elytra") && builder.entries.get(2).label.equals("Wings"),
                     release + ": slots, icons, labels, Hold and pouch toggles load unchanged");
+        } else if (release.startsWith("1.2.")) {
+            check(loaded.wheelCount == 1 && !loaded.houseLook() && loaded.lightLook() && loaded.accentChoice() == Accent.GREEN
+                            && loaded.elytraFlightOff(), release + ": the look, light panels, accent and elytra switch load unchanged");
+            List<WheelConfig.Entry> containers = loaded.wheels.get(0).entries;
+            check(containers.get(0).control.equals(WheelActions.OPEN_SHULKER_BOX) && containers.get(1).control.equals(WheelActions.OPEN_ENDER_CHEST),
+                    release + ": the 1.2 container slots keep their saved controls");
+            check(HotkeyWheelClient.findControl(WheelActions.OPEN_SHULKER_BOX) == null && WheelActions.handles(WheelActions.OPEN_SHULKER_BOX)
+                            && WheelActions.opensWheel(WheelActions.OPEN_SHULKER_BOX),
+                    release + ": the old Open shulker box… slot is now the Shulker boxes wheel, marked as opening a wheel");
         } else {
             WheelConfig.Entry tools = loaded.wheels.get(0).entries.get(0);
             check(tools.isFolder() && tools.entries.get(1).entries.get(0).entries.get(0).control.equals("key.drop"),

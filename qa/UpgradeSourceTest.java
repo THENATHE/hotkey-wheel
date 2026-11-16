@@ -12,7 +12,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * Run with an earlier release's JAR: has that release write a settings file of its own, for UpgradeTest to load in
- * this one. Uses only API that 1.0.11 and 1.1.1 both have.
+ * this one. Uses only API that 1.0.11, 1.1.1 and 1.2.1 all have.
  */
 public final class UpgradeSourceTest implements FabricClientGameTest {
     // Every 1.0.11 setting: two wheels, Toggle and Select by direction, a label, Hold, a pouch slot toggle,
@@ -67,10 +67,37 @@ public final class UpgradeSourceTest implements FabricClientGameTest {
             }
             """;
 
+    // 1.2.1 adds the container actions under their 1.2 names, the Minecraft look, light panels, an accent and the
+    // elytra switch saved as Off. The first slot is the old Open shulker box…, which 1.3.0 keeps working.
+    static final String RELEASE_1_2_1 = """
+            {
+              "wheelCount": 1,
+              "safeMode": false,
+              "toolPouchWheel": false,
+              "replaceToolPouchContextualKey": true,
+              "closeBuildprintWithWheelKey": false,
+              "managedBindings": {"key.togglePerspective": "key.keyboard.f5"},
+              "look": "minecraft",
+              "lightMode": true,
+              "accent": "green",
+              "elytraFlightOff": true,
+              "wheels": [
+                {"name": "Containers", "toggleOpen": false, "selectOutside": false, "entries": [
+                  {"control": "hotkey_wheel:action/open_shulker_box", "icon": "minecraft:shulker_box", "label": "", "holdAction": false, "unbindKey": false},
+                  {"control": "hotkey_wheel:action/open_ender_chest", "icon": "minecraft:ender_chest", "label": "", "holdAction": false, "unbindKey": false},
+                  {"control": "key.inventory", "icon": "minecraft:chest", "label": "", "holdAction": false, "unbindKey": false},
+                  {"control": "key.togglePerspective", "icon": "minecraft:spyglass", "label": "Camera", "holdAction": false, "unbindKey": true}
+                ]},
+                {"name": "Wheel 2", "toggleOpen": false, "selectOutside": false, "entries": []},
+                {"name": "Wheel 3", "toggleOpen": false, "selectOutside": false, "entries": []}
+              ]
+            }
+            """;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         String version = FabricLoader.getInstance().getModContainer("hotkey_wheel").orElseThrow().getMetadata().getVersion().getFriendlyString();
-        String fixture = version.startsWith("1.0.") ? RELEASE_1_0_11 : RELEASE_1_1_1;
+        String fixture = version.startsWith("1.0.") ? RELEASE_1_0_11 : version.startsWith("1.1.") ? RELEASE_1_1_1 : RELEASE_1_2_1;
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("wheel_version", version);
         try {

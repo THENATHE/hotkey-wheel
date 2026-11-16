@@ -34,8 +34,8 @@ if VPF and INTEGRATED:
 # Blocktone pins one exact Buildprint release, so a new Buildprint can be checked before its Blocktone build exists.
 BLOCKTONE = INTEGRATED and '--no-blocktone' not in sys.argv
 # The supported Buildprint release and its matching Blocktone; set both to check a newer pair.
-CURRENT_BUILDPRINT = os.environ.get('HOTKEY_WHEEL_BUILDPRINT_VERSION', '0.1.39+26.3')
-CURRENT_BLOCKTONE = os.environ.get('HOTKEY_WHEEL_BLOCKTONE_VERSION', '0.1.39.1')
+CURRENT_BUILDPRINT = os.environ.get('HOTKEY_WHEEL_BUILDPRINT_VERSION', '0.1.41+26.3')
+CURRENT_BLOCKTONE = os.environ.get('HOTKEY_WHEEL_BLOCKTONE_VERSION', '0.1.41')
 BUILDPRINT_VERSION = '0.1.16+26.x' if LEGACY else '0.1.17+26.x' if BASELINE else '0.1.18+26.x' if PREVIOUS else CURRENT_BUILDPRINT
 BLOCKTONE_VERSION = '0.1.20' if LEGACY else '0.1.23' if BASELINE or PREVIOUS else CURRENT_BLOCKTONE
 SUITE_VERSION = os.environ.get('HOTKEY_WHEEL_SUITE_VERSION', '1.5.3+26.3')
@@ -341,6 +341,8 @@ command = [str(compiler.parent / 'java'), '-Xmx3G' if 'ServerCameraChoiceTest' i
            '-Dwheel.qa.upgrade=' + (UPGRADE_DIR or ''),
            '-Dwheel.qa.server=' + (os.environ.get('HOTKEY_WHEEL_QA_SERVER', '') if VPF else ''),
            '-Dwheel.qa.plain_server=' + (os.environ.get('HOTKEY_WHEEL_QA_PLAIN_SERVER', '') if VPF else ''),
+           # The Vanilla+ Features release the fixtures talk to: the dedicated server's, or this client's in singleplayer.
+           '-Dwheel.qa.vanilla_plus.version=' + (os.environ.get('HOTKEY_WHEEL_QA_SERVER_VPF_VERSION', '') or VPF_VERSION or '' if VPF else ''),
            '-Dwheel.qa.toolpouch.version=' + (TOOLPOUCH_VERSION.split('+')[0] if TOOLPOUCH else SUITE_TOOLPOUCH_VERSION or ''),
            '-Dfabric.log.disableAnsi=true',
            '-cp', os.pathsep.join(map(str, classpath)), 'net.fabricmc.loader.impl.launch.knot.KnotClient',
@@ -356,7 +358,8 @@ if os.environ.get('HOTKEY_WHEEL_QA_EXPORT') == 'true':
     'polymer_version': POLYMER_VERSION if POLYMER else None,
     'vanilla_plus_features_client': VPF_VERSION, 'sorted_alone': SORTED and not INTEGRATED,
     'servers': {'vanilla_plus_features': os.environ.get('HOTKEY_WHEEL_QA_SERVER'),
-                'plain': os.environ.get('HOTKEY_WHEEL_QA_PLAIN_SERVER')} if VPF else None,
+                'plain': os.environ.get('HOTKEY_WHEEL_QA_PLAIN_SERVER'),
+                'vanilla_plus_features_version': os.environ.get('HOTKEY_WHEEL_QA_SERVER_VPF_VERSION')} if VPF else None,
     'wheel_version': wheel_metadata['version'], 'wheel_source': str(addon.resolve()),
     'tests': test_names, 'command': command,
     'mods': {source.name: hashlib.sha256(source.read_bytes()).hexdigest() for source in sorted(MODS.glob('*.jar'))}}, indent=2))
