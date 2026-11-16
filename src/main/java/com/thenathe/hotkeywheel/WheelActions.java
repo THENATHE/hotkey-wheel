@@ -14,7 +14,12 @@ public final class WheelActions {
     public static final String PREFIX = "hotkey_wheel:action/";
     public static final String ELYTRA_FLIGHT = PREFIX + "elytra_flight";
     public static final String OPEN_ENDER_CHEST = PREFIX + "open_ender_chest";
+    // The first name is kept from 1.2, where it also listed ender chests; it now lists every shulker box.
     public static final String OPEN_SHULKER_BOX = PREFIX + "open_shulker_box";
+    public static final String OPEN_INVENTORY_SHULKER_BOX = PREFIX + "open_shulker_box/inventory";
+    public static final String OPEN_ENDER_CHEST_SHULKER_BOX = PREFIX + "open_shulker_box/ender_chest";
+    private static final List<String> CONTAINER_ACTIONS = List.of(OPEN_ENDER_CHEST, OPEN_SHULKER_BOX,
+            OPEN_INVENTORY_SHULKER_BOX, OPEN_ENDER_CHEST_SHULKER_BOX);
 
     public record Choice(String control, String name, String note) {}
 
@@ -29,9 +34,17 @@ public final class WheelActions {
         return switch (control) {
             case ELYTRA_FLIGHT -> ElytraFlight.offered() ? null : "Vanilla++ is installed; use its pouch elytra toggle";
             case OPEN_ENDER_CHEST -> ContainerRequests.enderChestUnavailable();
-            case OPEN_SHULKER_BOX -> ContainerRequests.chooserUnavailable();
+            case OPEN_SHULKER_BOX -> ContainerRequests.chooserUnavailable(ContainerRequests.Scope.EVERYWHERE);
+            case OPEN_INVENTORY_SHULKER_BOX -> ContainerRequests.chooserUnavailable(ContainerRequests.Scope.INVENTORY);
+            case OPEN_ENDER_CHEST_SHULKER_BOX -> ContainerRequests.chooserUnavailable(ContainerRequests.Scope.ENDER_CHEST);
             default -> "needs a newer Hotkey Wheel";
         };
+    }
+
+    /** Whether the action opens a wheel of its own, so its slot is marked like a folder. */
+    public static boolean opensWheel(String control) {
+        return control.equals(OPEN_SHULKER_BOX) || control.equals(OPEN_INVENTORY_SHULKER_BOX)
+                || control.equals(OPEN_ENDER_CHEST_SHULKER_BOX);
     }
 
     public static boolean available(String control) {
@@ -42,7 +55,9 @@ public final class WheelActions {
         return switch (control) {
             case ELYTRA_FLIGHT -> ElytraFlight.label();
             case OPEN_ENDER_CHEST -> "Open ender chest";
-            case OPEN_SHULKER_BOX -> "Open shulker box…";
+            case OPEN_SHULKER_BOX -> "Shulker boxes";
+            case OPEN_INVENTORY_SHULKER_BOX -> "Shulker boxes in the inventory";
+            case OPEN_ENDER_CHEST_SHULKER_BOX -> "Shulker boxes in the ender chest";
             default -> control.substring(PREFIX.length());
         };
     }
@@ -58,9 +73,10 @@ public final class WheelActions {
         List<Choice> choices = new ArrayList<>();
         // The elytra switch is left out with Vanilla++, which already has one.
         if (ElytraFlight.offered()) choices.add(new Choice(ELYTRA_FLIGHT, "Toggle elytra flight", "no key needed"));
-        for (String control : List.of(OPEN_ENDER_CHEST, OPEN_SHULKER_BOX)) {
+        for (String control : CONTAINER_ACTIONS) {
             String reason = unavailableReason(control);
-            choices.add(new Choice(control, name(control), reason == null ? "no key needed" : reason));
+            String note = reason != null ? reason : opensWheel(control) ? "opens a wheel of them" : "no key needed";
+            choices.add(new Choice(control, name(control), note));
         }
         return choices;
     }
@@ -70,7 +86,9 @@ public final class WheelActions {
         switch (control) {
             case ELYTRA_FLIGHT -> ElytraFlight.toggle(client);
             case OPEN_ENDER_CHEST -> ContainerRequests.openEnderChest(client);
-            case OPEN_SHULKER_BOX -> ContainerRequests.chooseContainer(client);
+            case OPEN_SHULKER_BOX -> ContainerRequests.chooseShulkerBox(client, ContainerRequests.Scope.EVERYWHERE);
+            case OPEN_INVENTORY_SHULKER_BOX -> ContainerRequests.chooseShulkerBox(client, ContainerRequests.Scope.INVENTORY);
+            case OPEN_ENDER_CHEST_SHULKER_BOX -> ContainerRequests.chooseShulkerBox(client, ContainerRequests.Scope.ENDER_CHEST);
             default -> {
                 if (client.player != null) client.player.sendOverlayMessage(Component.literal(label(control) + "."));
             }

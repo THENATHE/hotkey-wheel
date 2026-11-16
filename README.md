@@ -31,14 +31,14 @@ With Vanilla++ installed, its pouch elytra toggle does this job, so Hotkey Wheel
 
 ## Shulker boxes and ender chests
 
-On a server running Vanilla+ Features, two more wheel actions are under **Hotkey Wheel actions**:
+On a server running Vanilla+ Features, four more wheel actions are under **Hotkey Wheel actions**:
 
-- **Open ender chest** opens your ender chest through the first ender chest within reach that the server lists, usually one you carry.
-- **Open shulker box…** opens an item radial, drawn like the Tool Pouch one, listing every shulker box and ender chest within reach: in your inventory, and where the server allows it inside your ender chest, bundles and shulker boxes (shulker boxes can't go in bundles). Hover one to see where it is, such as **Ender chest › Shulker box**, and click it to open it. Pages hold 12; the cycle key, arrows or scrolling turn them.
+- **Open ender chest** is a plain button: it opens your ender chest through an ender chest you carry, preferring one straight in your inventory over one inside a shulker box or bundle.
+- **Shulker boxes**, **Shulker boxes in the inventory** and **Shulker boxes in the ender chest** each work like a folder. Choosing one opens a second wheel, drawn like the Tool Pouch item radial, of the shulker boxes in that place: every box you can reach, only those in your inventory and offhand, or only those inside your ender chest (the server only looks there while you carry an ender chest). Boxes are sorted A to Z by name, then by slot in the order the inventory screen shows them: the three inventory rows, the hotbar, the offhand, then the ender chest's rows. Hover one to see where it is, such as **Inventory row 2, slot 4**, and click it to open it. Pages hold 12; the cycle key, arrows or scrolling turn them. Their slots are marked » like folders.
 
-The server decides what can be opened and opens it; Hotkey Wheel only asks. Singleplayer counts when Vanilla+ Features is installed in the same game. Elsewhere both actions show as unavailable with the reason, such as **needs Vanilla+ Features on the server** or that the server has switched the feature off, and their slots stay saved.
+The server decides what can be opened and opens it; Hotkey Wheel only asks. Singleplayer counts when Vanilla+ Features is installed in the same game. Elsewhere the actions show as unavailable with the reason, such as **needs Vanilla+ Features on the server** or that the server has switched the feature off, and their slots stay saved.
 
-Hotkey Wheel asks nothing until the server has said it supports this, sends one request at a time and no more than four a second, and only asks to open exactly what the server listed. The radial closes as soon as your inventory changes, since the list may no longer match; open it again for a fresh one. What is inside your ender chest only reaches the game while the ender chest is open, so a box moved there leaves the radial open; the server then refuses it, and its answer, such as that the box moved, shows above the hotbar.
+Hotkey Wheel asks nothing until the server has said it supports this, sends one request at a time and no more than four a second, and only asks to open exactly what the server listed. The list is only asked for when you choose one of these actions, never in the background, so carrying many boxes costs nothing until then. The radial closes as soon as your inventory changes, since the list may no longer match; open it again for a fresh one. What is inside your ender chest only reaches the game while the ender chest is open, so a box moved there leaves the radial open; the server then refuses it, and its answer, such as that the box moved, shows above the hotbar.
 
 ## Using a wheel
 

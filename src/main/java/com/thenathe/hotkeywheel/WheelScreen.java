@@ -33,6 +33,8 @@ public final class WheelScreen extends Screen {
     private List<KeyMapping> controls = List.of();
     // Slots that are not key mappings but can be used: pouch toggles, mod settings and wheel actions.
     private List<Boolean> otherActions = List.of();
+    // Actions that open a wheel of their own, such as the shulker box choosers, are marked like folders.
+    private List<Boolean> opensWheel = List.of();
 
     public WheelScreen(int index, InputConstants.Key opener, boolean toggleOpen) {
         super(Component.literal("Hotkey Wheel"));
@@ -97,7 +99,9 @@ public final class WheelScreen extends Screen {
         icons = new ArrayList<>(entries.size());
         controls = new ArrayList<>(entries.size());
         otherActions = new ArrayList<>(entries.size());
+        opensWheel = new ArrayList<>(entries.size());
         for (WheelConfig.Entry entry : entries) {
+            opensWheel.add(WheelActions.opensWheel(entry.control));
             icons.add(WheelIcons.resolve(entry.icon));
             controls.add(HotkeyWheelClient.findControl(entry.control));
             otherActions.add(ToolPouchToggles.handles(entry.control) || ModSettingsActions.available(entry.control)
@@ -235,6 +239,7 @@ public final class WheelScreen extends Screen {
             graphics.pose().popMatrix();
             if (entries.get(slot).isFolder()) graphics.text(font, "»", x + 5, y + 2, 0xfff1c56c);
             else if (controls.get(slot) == null && !otherActions.get(slot)) graphics.text(font, "!", x + 5, y - 11, 0xffff9999);
+            else if (opensWheel.get(slot)) graphics.text(font, "»", x + 5, y + 2, 0xfff1c56c);
         }
         WheelUi.pointerLine(graphics, centerX, centerY, mouseX, mouseY, selected < 0 ? 0x998a9199 : 0xfff1c56c);
         graphics.fill(centerX - 2, centerY - 2, centerX + 2, centerY + 2, 0xfff1c56c);
@@ -246,6 +251,7 @@ public final class WheelScreen extends Screen {
             String label = entry.isFolder() ? entry.folderName() + " » " + entry.entries.size() + (entry.entries.size() == 1 ? " slot" : " slots")
                     : !entry.label.isBlank() ? entry.label
                     : entry.control.isBlank() ? "Unassigned"
+                    : opensWheel.get(selected) && otherActions.get(selected) ? HotkeyWheelClient.controlLabel(entry.control) + " »"
                     : HotkeyWheelClient.controlLabel(entry.control);
             graphics.centeredText(font, font.plainSubstrByWidth(label, width - 24), centerX, centerY + radius + RadialGeometry.NAME_OFFSET, 0xffe6e8ea);
         }

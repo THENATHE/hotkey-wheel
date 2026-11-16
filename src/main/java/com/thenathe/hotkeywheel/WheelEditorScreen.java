@@ -219,8 +219,9 @@ public final class WheelEditorScreen extends LookScreen {
         offset = endSection(offset + 20);
 
         offset = beginSection("Hotkey Wheel actions", offset);
-        offset = wrappedCaption("Open shulker box… and Open ender chest are in the control chooser under Hotkey Wheel actions. "
-                + "They need Vanilla+ Features on the server." + containerStatus(), offset);
+        offset = wrappedCaption("Open ender chest and three shulker box wheels (every box, the inventory's, or the ender chest's) "
+                + "are in the control chooser under Hotkey Wheel actions. They need Vanilla+ Features on the server."
+                + containerStatus(), offset);
         offset += 4;
         if (ElytraFlight.offered()) {
             offset = wrappedCaption("Elytra flight is " + (WheelConfig.get().elytraFlightOff() ? "off" : "on")
@@ -235,7 +236,7 @@ public final class WheelEditorScreen extends LookScreen {
 
     private String containerStatus() {
         if (minecraft.level == null) return "";
-        String reason = ContainerRequests.chooserUnavailable();
+        String reason = ContainerRequests.chooserUnavailable(ContainerRequests.Scope.EVERYWHERE);
         return reason == null ? " This server has it." : " On this server: " + reason + ".";
     }
 

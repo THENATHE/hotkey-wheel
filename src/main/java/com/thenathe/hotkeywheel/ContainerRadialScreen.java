@@ -13,15 +13,19 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Chooses a shulker box or ender chest to open from the list a Vanilla+ Features server sent, twelve to a page,
- * drawn like the Tool Pouch item radial. It closes as soon as the inventory or the ender chest contents change,
- * since the list may no longer match them.
+ * Chooses a shulker box to open from the list a Vanilla+ Features server sent, twelve to a page, drawn like the
+ * Tool Pouch item radial. It closes as soon as the inventory changes, since the list may no longer match it. The
+ * client never sees the ender chest's contents; a box that moved there is refused by the server as stale.
  */
 public final class ContainerRadialScreen extends Screen implements ItemRadial {
     private static final int PAGE_SIZE = 12;
     private static final String HINT = "Click to open · right click or Esc to cancel";
     private final List<ContainerProtocol.Entry> entries;
-    private List<ItemStack> inventoryWhenListed = List.of();
+    private final String heading;
+    // The inventory's stacks when the list arrived, and a copy of each to compare with once a slot holds another.
+    private ItemStack[] stacksWhenListed;
+    private ItemStack[] copiesWhenListed;
+    private int[] countsWhenListed;
     private int page;
     private int centerX;
     private int centerY;
@@ -30,9 +34,10 @@ public final class ContainerRadialScreen extends Screen implements ItemRadial {
     private boolean closing;
     private List<RadialGeometry.Run> ring = List.of();
 
-    public ContainerRadialScreen(List<ContainerProtocol.Entry> entries) {
-        super(Component.literal("Open a shulker box or ender chest"));
+    public ContainerRadialScreen(List<ContainerProtocol.Entry> entries, String heading) {
+        super(Component.literal(heading));
         this.entries = List.copyOf(entries);
+        this.heading = heading;
     }
 
     @Override
@@ -45,7 +50,7 @@ public final class ContainerRadialScreen extends Screen implements ItemRadial {
 
     @Override
     protected void init() {
-        if (inventoryWhenListed.isEmpty() && minecraft.player != null) inventoryWhenListed = contents(minecraft.player);
+        if (stacksWhenListed == null && minecraft.player != null) rememberInventory(minecraft.player);
         centerX = width / 2;
         RadialGeometry.Layout layout = RadialGeometry.layout(width, height, WheelUi.hintLineCount(font, width, HINT));
         centerY = layout.centerY();
@@ -55,21 +60,34 @@ public final class ContainerRadialScreen extends Screen implements ItemRadial {
         RadialCursor.center(this);
     }
 
-    /** Every inventory slot, then every ender chest slot, as the client sees them. */
-    private static List<ItemStack> contents(LocalPlayer player) {
-        List<ItemStack> stacks = new ArrayList<>();
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) stacks.add(player.getInventory().getItem(slot).copy());
-        var enderChest = player.getEnderChestInventory();
-        for (int slot = 0; slot < enderChest.getContainerSize(); slot++) stacks.add(enderChest.getItem(slot).copy());
-        return stacks;
+    private void rememberInventory(LocalPlayer player) {
+        int size = player.getInventory().getContainerSize();
+        stacksWhenListed = new ItemStack[size];
+        copiesWhenListed = new ItemStack[size];
+        countsWhenListed = new int[size];
+        for (int slot = 0; slot < size; slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            stacksWhenListed[slot] = stack;
+            copiesWhenListed[slot] = stack.copy();
+            countsWhenListed[slot] = stack.getCount();
+        }
     }
 
+    /**
+     * Checked every tick, so it allocates nothing. A slot still holding the same stack object with the same count
+     * is unchanged; the server's updates arrive as new objects, and only those are compared with the copy, which
+     * also lets a resent but identical stack keep the radial open.
+     */
     private boolean contentsChanged() {
         if (minecraft.player == null) return true;
-        List<ItemStack> now = contents(minecraft.player);
-        if (now.size() != inventoryWhenListed.size()) return true;
-        for (int slot = 0; slot < now.size(); slot++) {
-            if (!ItemStack.matches(now.get(slot), inventoryWhenListed.get(slot))) return true;
+        var inventory = minecraft.player.getInventory();
+        if (inventory.getContainerSize() != stacksWhenListed.length) return true;
+        for (int slot = 0; slot < stacksWhenListed.length; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack == stacksWhenListed[slot] && stack.getCount() == countsWhenListed[slot]) continue;
+            if (!ItemStack.matches(stack, copiesWhenListed[slot])) return true;
+            stacksWhenListed[slot] = stack;
+            countsWhenListed[slot] = stack.getCount();
         }
         return false;
     }
@@ -172,7 +190,7 @@ public final class ContainerRadialScreen extends Screen implements ItemRadial {
             int y = centerY + run.y() + offsetY;
             graphics.fill(x, y, x + run.length(), y + 1, highlighted ? 0xee53616c : 0xdc263038);
         }
-        String title = "Shulker boxes and ender chests";
+        String title = heading;
         if (pageCount() > 1) title += " · " + (page + 1) + "/" + pageCount();
         graphics.centeredText(font, title, centerX, Math.max(8, centerY - radius - 24), WheelUi.GOLD);
         for (int slot = 0; slot < count; slot++) {
@@ -198,7 +216,7 @@ public final class ContainerRadialScreen extends Screen implements ItemRadial {
             graphics.centeredText(font, font.plainSubstrByWidth(label, width - 24), centerX, centerY + radius + RadialGeometry.NAME_OFFSET, WheelUi.TEXT);
         }
         String cycle = HotkeyWheelClient.CYCLE_KEY.getTranslatedKeyMessage().getString();
-        String pages = pageCount() > 1 ? "Cycle page: " + cycle + " · arrows or scroll" : "Everything within reach · cycle key: " + cycle;
+        String pages = pageCount() > 1 ? "Cycle page: " + cycle + " · arrows or scroll" : "A to Z, then by slot · cycle key: " + cycle;
         graphics.centeredText(font, pages, centerX, centerY + radius + RadialGeometry.KEY_LINE_OFFSET, WheelUi.GOLD);
         int hintY = centerY + radius + RadialGeometry.HINT_OFFSET;
         for (FormattedCharSequence line : WheelUi.hintLines(font, HINT, width)) {
@@ -207,8 +225,21 @@ public final class ContainerRadialScreen extends Screen implements ItemRadial {
         }
     }
 
-    /** Where a listed container is, such as "Ender chest › Shulker box". */
+    /** Where a listed box is, such as "Inventory row 2, slot 4" or "Ender chest row 1, slot 9". */
     static String location(List<ContainerProtocol.Step> path) {
+        if (path.size() == 1) {
+            ContainerProtocol.Step step = path.getFirst();
+            int index = step.index();
+            if (step.container() == ContainerProtocol.CONTAINER_ENDER_CHEST) return "Ender chest row " + (index / 9 + 1) + ", slot " + (index % 9 + 1);
+            if (index < 9) return "Hotbar slot " + (index + 1);
+            if (index < 36) return "Inventory row " + ((index - 9) / 9 + 1) + ", slot " + ((index - 9) % 9 + 1);
+            if (index == 40) return "Offhand";
+        }
+        return nestedLocation(path);
+    }
+
+    /** Where a nested container is, such as "Ender chest › Shulker box". */
+    private static String nestedLocation(List<ContainerProtocol.Step> path) {
         List<String> places = new ArrayList<>();
         for (ContainerProtocol.Step step : path) {
             places.add(switch (step.container()) {

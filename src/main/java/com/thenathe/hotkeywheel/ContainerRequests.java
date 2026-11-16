@@ -1,7 +1,9 @@
 package com.thenathe.hotkeywheel;
 
+import java.text.Collator;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -15,6 +17,10 @@ import org.slf4j.LoggerFactory;
  * Nothing is sent before the server's hello on this connection. One request is out at a time, at most four go out
  * in any second (the server allows five), replies are matched by request ID, and an open request carries exactly
  * the path and fingerprint the server listed.
+ *
+ * <p>The list is only asked for when a container action is chosen, never ahead of time or on a timer: the server
+ * walks the inventory and the ender chest once per request, and the client only filters and sorts at most 128
+ * entries. Only the server can see the ender chest's contents and give the fingerprints an open needs.
  */
 public final class ContainerRequests {
     private static final long ANSWER_TIMEOUT_MILLIS = 5000;
@@ -27,9 +33,37 @@ public final class ContainerRequests {
     private static Pending pending;
     private static int nextRequestId = FIRST_REQUEST_ID;
 
+    private static final Collator NAME_ORDER = Collator.getInstance();
+
     private enum Purpose { CHOOSE, ENDER_CHEST, OPEN }
 
-    private record Pending(Purpose purpose, int requestId, long sentAt) {}
+    /** Where the shulker boxes in a chooser come from. */
+    public enum Scope {
+        EVERYWHERE("Shulker boxes", "No shulker boxes within reach."),
+        INVENTORY("Shulker boxes in the inventory", "No shulker boxes in the inventory."),
+        ENDER_CHEST("Shulker boxes in the ender chest", "No shulker boxes in the ender chest.");
+
+        private final String title;
+        private final String nothingListed;
+
+        Scope(String title, String nothingListed) {
+            this.title = title;
+            this.nothingListed = nothingListed;
+        }
+
+        public String title() { return title; }
+
+        boolean includes(ContainerProtocol.Entry entry) {
+            boolean inEnderChest = entry.path().getFirst().container() == ContainerProtocol.CONTAINER_ENDER_CHEST;
+            return switch (this) {
+                case EVERYWHERE -> true;
+                case INVENTORY -> !inEnderChest;
+                case ENDER_CHEST -> inEnderChest;
+            };
+        }
+    }
+
+    private record Pending(Purpose purpose, Scope scope, int requestId, long sentAt) {}
 
     private ContainerRequests() {}
 
@@ -48,12 +82,14 @@ public final class ContainerRequests {
         nextRequestId = FIRST_REQUEST_ID;
     }
 
-    /** Why the shulker box chooser cannot be used right now, or null when it can. */
-    public static String chooserUnavailable() {
+    /** Why a shulker box chooser cannot be used right now, or null when it can. */
+    public static String chooserUnavailable(Scope scope) {
         String reason = protocolUnavailable();
         if (reason != null) return reason;
-        if ((hello.flags() & (ContainerProtocol.FLAG_OPEN_SHULKER | ContainerProtocol.FLAG_OPEN_ENDER_CHEST)) == 0) {
-            return "the server has switched off opening shulker boxes and ender chests";
+        if ((hello.flags() & ContainerProtocol.FLAG_OPEN_SHULKER) == 0) return "the server has switched off opening shulker boxes";
+        // The server only looks inside the ender chest while nested opening is on.
+        if (scope == Scope.ENDER_CHEST && (hello.flags() & ContainerProtocol.FLAG_NESTED_OPEN) == 0) {
+            return "the server has switched off opening boxes inside the ender chest";
         }
         return null;
     }
@@ -77,13 +113,13 @@ public final class ContainerRequests {
         return null;
     }
 
-    static void chooseContainer(Minecraft client) {
-        String reason = chooserUnavailable();
+    static void chooseShulkerBox(Minecraft client, Scope scope) {
+        String reason = chooserUnavailable(scope);
         if (reason != null) {
-            notice(client, "Open shulker box: " + reason + ".");
+            notice(client, scope.title() + ": " + reason + ".");
             return;
         }
-        requestList(client, Purpose.CHOOSE);
+        requestList(client, Purpose.CHOOSE, scope);
     }
 
     static void openEnderChest(Minecraft client) {
@@ -92,17 +128,17 @@ public final class ContainerRequests {
             notice(client, "Open ender chest: " + reason + ".");
             return;
         }
-        requestList(client, Purpose.ENDER_CHEST);
+        requestList(client, Purpose.ENDER_CHEST, null);
     }
 
-    private static void requestList(Minecraft client, Purpose purpose) {
+    private static void requestList(Minecraft client, Purpose purpose, Scope scope) {
         if (!readyToSend(client)) return;
         int requestId = nextRequestId++;
         if (!ContainerProtocol.send(new ContainerProtocol.ListRequest(requestId))) {
             notice(client, "Hotkey Wheel: the request could not be sent.");
             return;
         }
-        sent(purpose, requestId);
+        sent(purpose, scope, requestId);
     }
 
     /** Opens a container the server listed, from the chooser. */
@@ -112,7 +148,7 @@ public final class ContainerRequests {
             notice(client, "Hotkey Wheel: the request could not be sent.");
             return;
         }
-        sent(Purpose.OPEN, 0);
+        sent(Purpose.OPEN, null, 0);
     }
 
     private static boolean readyToSend(Minecraft client) {
@@ -129,10 +165,10 @@ public final class ContainerRequests {
         return true;
     }
 
-    private static void sent(Purpose purpose, int requestId) {
+    private static void sent(Purpose purpose, Scope scope, int requestId) {
         long now = Util.getMillis();
         recentSends.addLast(now);
-        pending = new Pending(purpose, requestId, now);
+        pending = new Pending(purpose, scope, requestId, now);
     }
 
     private static void onHello(ContainerProtocol.Hello received) {
@@ -144,7 +180,7 @@ public final class ContainerRequests {
     private static void onList(ContainerProtocol.ListReply reply) {
         Minecraft client = Minecraft.getInstance();
         if (pending == null || pending.purpose() == Purpose.OPEN || pending.requestId() != reply.requestId()) return;
-        Purpose purpose = pending.purpose();
+        Pending answered = pending;
         pending = null;
         if (reply.count() > ContainerProtocol.MAX_ENTRIES) {
             LoggerFactory.getLogger("hotkey-wheel").warn("Ignoring a container list of {} entries; the protocol allows {}",
@@ -156,20 +192,51 @@ public final class ContainerRequests {
             if (entry.valid() && kindAllowed(entry.kind())) usable.add(entry);
         }
         if (client.player == null) return;
-        if (purpose == Purpose.ENDER_CHEST) {
-            ContainerProtocol.Entry enderChest = usable.stream()
-                    .filter(entry -> entry.kind() == ContainerProtocol.KIND_ENDER_CHEST).findFirst().orElse(null);
+        if (answered.purpose() == Purpose.ENDER_CHEST) {
+            ContainerProtocol.Entry enderChest = closestEnderChest(usable);
             if (enderChest == null) notice(client, "No ender chest within reach.");
             else open(client, enderChest);
             return;
         }
         // The answer came after the player opened something else; that screen stays.
         if (client.gui.screen() != null) return;
-        if (usable.isEmpty()) {
-            notice(client, "No shulker boxes or ender chests within reach.");
+        Scope scope = answered.scope();
+        List<ContainerProtocol.Entry> boxes = new ArrayList<>();
+        for (ContainerProtocol.Entry entry : usable) {
+            if (entry.kind() == ContainerProtocol.KIND_SHULKER_BOX && scope.includes(entry)) boxes.add(entry);
+        }
+        if (boxes.isEmpty()) {
+            // The server leaves the ender chest's contents out unless an ender chest is carried.
+            boolean enderChestOutOfReach = scope != Scope.INVENTORY && kindAllowed(ContainerProtocol.KIND_ENDER_CHEST)
+                    && closestEnderChest(usable) == null;
+            notice(client, enderChestOutOfReach ? scope.nothingListed + " Carry an ender chest to reach the boxes inside it." : scope.nothingListed);
             return;
         }
-        client.gui.setScreen(new ContainerRadialScreen(usable));
+        boxes.sort(Comparator.comparing((ContainerProtocol.Entry entry) -> entry.display().getHoverName().getString(), NAME_ORDER)
+                .thenComparingInt(ContainerRequests::position));
+        client.gui.setScreen(new ContainerRadialScreen(boxes, scope.title()));
+    }
+
+    /** The carried ender chest with the shortest path, so one in the inventory wins over one inside a box. */
+    private static ContainerProtocol.Entry closestEnderChest(List<ContainerProtocol.Entry> entries) {
+        return entries.stream()
+                .filter(entry -> entry.kind() == ContainerProtocol.KIND_ENDER_CHEST)
+                .filter(entry -> entry.path().getFirst().container() == ContainerProtocol.CONTAINER_INVENTORY)
+                .min(Comparator.comparingInt(entry -> entry.path().size()))
+                .orElse(null);
+    }
+
+    /**
+     * A shulker box's place in reading order: the inventory's three rows as the inventory screen shows them, then
+     * the hotbar, the offhand and the ender chest. Boxes are always one step from their holder.
+     */
+    private static int position(ContainerProtocol.Entry entry) {
+        ContainerProtocol.Step step = entry.path().getFirst();
+        if (step.container() == ContainerProtocol.CONTAINER_ENDER_CHEST) return 100 + step.index();
+        int slot = step.index();
+        if (slot >= 9 && slot < 36) return slot - 9;
+        if (slot < 9) return 27 + slot;
+        return 36;
     }
 
     private static void onOpenResult(ContainerProtocol.OpenResult result) {
