@@ -1,8 +1,62 @@
-# Hotkey Wheel 1.4.0+26.4 verification
+# Hotkey Wheel 1.5.0+26.4 verification
+
+**Status: smoke-tested in a game on Minecraft 26.4, light lane only.** The release JAR passes on its own, with Buildprint 0.2.0+26.4 and Sorted 0.2.0+26.4, against a dedicated server running Vanilla+ Features 1.3.0+26.4 with and without Vanilla+ Features on the client, and against a server without it. Hotkey Wheel now has unit tests: 23 pass. The 1.4.0 record below is kept for reference.
+
+Release JAR: `hotkey-wheel-1.5.0+26.4.jar`, SHA-256 `7bd84b3c9bf16bf61f9816a4959966cba441ca231cc048f9bf53748f8ac95072`. Built on branch `carried-150`, which starts from 1.4.0's commit `786cc98`, with Microsoft OpenJDK 25, Fabric Loom 1.19.7 and Gradle 9.8.0. Every run below used that JAR.
+
+## What changed in 1.5.0
+
+- `hotkey_wheel:action/carried_containers` opens **Carried containers**, built from the same `list` reply the shulker box wheels use: the ender chest Open ender chest would use (shortest path from the inventory), then the inventory's boxes in the inventory wheel's order, then, with the new setting on and an ender chest carried, the ender chest's boxes in theirs (`CarriedContainers.arrange`)
+- the setting `enderChestBoxesInCarriedWheel` is written only while on; while on, the last `list` reply for this action is kept in memory with a copy of the inventory, drawn at once while the inventory still matches, and replaced in the open wheel when the fresh reply differs by kind, path or fingerprint; a choice made before the fresh reply is held and sent only if the reply holds the same kind, path and fingerprint
+- the remembered list is dropped on joining, leaving, a new hello, or with the setting off; nothing about it is written to disk
+- the container radial takes the order line as a parameter and can replace its entries in place; the box order moved into `ContainerRequests.boxOrder` unchanged
+- JUnit 5 unit tests in `src/test`; `gradlew build` runs them
+
+No container message changed: Hotkey Wheel still speaks protocol 1 and sends only `list_request` and `open`.
+
+## How the clients ran
+
+As for 1.4.0, with every client in the low power lane (`client_slot.sh --light`: 2 GB heap, an 854×480 window, render distance 2, simulation distance 5) on Vulkan. Each run's `graphics.json` records Vulkan on the machine's RADV GPU and each `display-check.json` an empty list of desktop entries; on the first launch the client's `/proc/<pid>/environ` was also read by hand while it ran and held `DISPLAY` for the private Xvfb, `XDG_SESSION_TYPE=x11`, the SDL X11 variables and a private `XDG_RUNTIME_DIR`, and no `WAYLAND_*` or `EGL_PLATFORM`. `ServerCameraChoiceTest`, whose in-process server needs a 3 GB heap, is left out of the light lane, so the camera question was not run.
+
+Dedicated servers ran from `qa/test_server.py` through the same lane: one with the released Vanilla+ Features 1.3.0+26.4 JAR (`38ece74f…0ffe`) and one without it.
+
+## Results, 2026-12-09
+
+| Run | Inputs beyond the base set | Reports | Checks |
+| --- | --- | --- | --- |
+| unit tests (`gradlew test`) | none | Carried containers list and cache 18, settings files 5 | 23 passed |
+| minimal, light lane | none | wheel 152, key management 88, moving slots 24, mod settings 7, icons 94, control folders 24, editor layout 61, layout 104, look 1,588, elytra 17, upgrade 51, folders 122 | 2,332 passed |
+| integrated, light lane | Buildprint 0.2.0+26.4, Sorted 0.2.0+26.4 | wheel 153, key management 88, Buildprint 199, Mouse 4 67, moving slots 24, mod settings 8, icons 94, control folders 56, editor layout 61, layout 104, look 1,600, elytra 17, upgrade 51, folders 136 | 2,658 passed |
+| Vanilla+ Features 1.3.0+26.4 server, Hotkey Wheel alone | none | containers 168, carried containers 65 | 233 passed |
+| Vanilla+ Features 1.3.0+26.4 server, both mods on the client | Vanilla+ Features 1.3.0+26.4 | containers 169, carried containers 65 | 234 passed |
+| server without Vanilla+ Features | none | containers 20, carried containers 9 | 29 passed |
+
+Total in the game: 5,486 passing checks. The first run of the both-mods pass stopped at check 120 of `ContainerActionsTest`: the Tools box opened from the inventory's wheel, but its contents were checked the tick the screen appeared, before they arrived; the same box had just passed through the first wheel. The rerun passed every check. This is the 1.3.0 fixture unchanged, and Hotkey Wheel's path for that wheel is unchanged.
+
+**Carried containers** (`CarriedContainersClientTest`, new). Wheel 1 holds Carried containers and the inventory; every action is chosen by holding G, pointing and releasing, and every entry by pointing and clicking. Each box has its own name, which titles the screen it opens; the ender chest's Food box holds a diamond, the offhand's Food box nothing.
+
+- Without Vanilla+ Features on the server it is unavailable with "needs Vanilla+ Features on the server" on its slot and in the chooser, and choosing it says "Carried containers: needs Vanilla+ Features on the server." above the hotbar and opens nothing (`carried-unavailable-wheel`).
+- On the Vanilla+ Features server it becomes available, is marked » and noted "opens a wheel of them". With an ender chest in hotbar slot 9 and boxes named Zebra (row 1), apple (hotbar 3) and Food (offhand), and two boxes in the ender chest, the wheel lists four entries: the ender chest, apple, Food, Zebra (`carried-wheel-four`, `carried-wheel-hover-zebra`). The ender chest opens the ender chest and each box opens itself. The wheel closes when an item is given.
+- Without the ender chest it lists the three boxes (`carried-wheel-boxes-only`); with only the ender chest, a wheel of that one entry, which opens it (`carried-wheel-ender-chest-only`); with nothing, "No ender chest or shulker boxes in the inventory." above the hotbar.
+- With **Ender chest boxes in Carried containers** on, the first opening waits for the server and lists six: the four, then Cherries (ender chest row 1, slot 6) and Food (row 1, slot 1) (`carried-wheel-with-ender-chest-boxes`, `carried-wheel-hover-ender-chest-box`). The next opening, with the inventory unchanged, draws the remembered wheel in the same client task as the action, before any packet can be handled; the answer leaves it as it is. Cherries, the ender chest's Food (with its diamond) and the offhand's Food each open the right box.
+- With Cherries taken out of the ender chest by a command, which the client cannot see, the remembered wheel still opens at once and the server's answer removes Cherries from it while it is open. With the ender chest's Food moved from slot 1 to slot 8 and chosen from the remembered wheel before the answer, nothing opens and "That container moved or changed. Open the chooser again." shows; a box still in place chosen the same way opens once the answer confirms it; a new wheel lists the moved box at its new place.
+- Without an ender chest carried the ender chest's boxes are not listed; with the setting off they are not listed and nothing is remembered. Leaving the server with a list remembered drops it.
+
+**Shulker box wheels** (`ContainerActionsTest`): the 1.4.0 fixture with one change, the chooser's "opens a wheel of them" count now four with Carried containers. Everything else passes as in 1.4.0.
+
+**Buildprint 0.2.0+26.4** (`BuildprintMenuTest`, 199 checks, and `SideMouseEditorTest`, 67): the same checks as 1.4.0, all passing in the light lane: the native control registers without key conflicts, wheel slots open the selection editor, the walking camera and the tool picker (a child screen), the original opener closes each in Hold and Toggle, after cycling and on Buildprint's reserved keys, a registered editor's validation can refuse the close, editors not opened by the wheel are never taken over, and cancelling Buildprint's Save dialog keeps the selection. `ControlFolderTest` expects the five container actions.
+
+**Settings.** `UpgradeTest` (51 checks, in both profiles) loads the files written by 1.0.11, 1.1.1, 1.2.1 and the released 1.3.0 JAR and the launcher profile copy, as for 1.4.0, and a Save writes each back byte for byte. The unit tests also run a file the 1.4.0 JAR wrote in its own QA (the Minecraft look, elytra flight off) and the 1.3.0 file through load and save: both come back byte for byte, the new setting is written only while on and a `false` written by hand is dropped, and a slot set to Carried containers saves and loads.
+
+## Not tested
+
+A server with opening shulker boxes or ender chests switched off, so Carried containers' reason "the server has switched off opening shulker boxes and ender chests" and the ender-chest-only and boxes-only lists that follow from one flag were only unit-tested; the five-second timeout closing a remembered wheel; a box inside a bundle or another box (vanilla never allows one, and Vanilla+ Features never lists one); more than twelve entries in Carried containers (paging is the box wheels' code, covered by `ContainerActionsTest`); Vanilla+ Features releases other than 1.3.0+26.4; singleplayer; the editor's new setting button in a picture (it is below the fold in the General pictures; its label measures 232 of the 251 GUI pixels a row has at 854×480, and narrower windows trim it with an ellipsis like the other long labels); the dedicated-server camera question; the ordinary lane; Mod Menu, Controlling, Tool Pouch and Polymer, which have no 26.4 release; OpenGL, Sodium, Windows and macOS.
+
+# Hotkey Wheel 1.4.0+26.4 verification (previous release)
 
 **Status: smoke-tested in a game on Minecraft 26.4.** The release JAR passes on its own, with Buildprint 0.2.0+26.4 and Sorted 0.2.0+26.4, against a dedicated server running Vanilla+ Features 1.3.0+26.4 with and without Vanilla+ Features on the client, and against a server without it. Settings written on 26.3 by 1.0.11, 1.1.1, 1.2.1 and the released 1.3.0 JAR, and a real launcher profile last saved by 1.2.1, load and save back byte for byte. The Vanilla++ and Blocktone checks were dropped on 2026-12-08, and the light test lane was used, so this is not the full matrix of 1.3.0. The 1.3.0 record below is kept for reference.
 
-Release JAR: `hotkey-wheel-1.4.0+26.4.jar`, SHA-256 `39345ad5b1aa4f40708e011bb38311f69e8e5b1900b5470402756e0936f40092`. Built on branch `mc-26.4`, which starts from 1.3.0's commit `e01edb3`, with Microsoft OpenJDK 25, Fabric Loom 1.19.7 and Gradle 9.8.0. Hotkey Wheel has no unit tests; `gradlew build` compiles with no Java warnings.
+Release JAR: `hotkey-wheel-1.4.0+26.4.jar`, SHA-256 `39345ad5b1aa4f40708e011bb38311f69e8e5b1900b5470402756e0936f40092`. Built on branch `mc-26.4`, which starts from 1.3.0's commit `e01edb3`, with Microsoft OpenJDK 25, Fabric Loom 1.19.7 and Gradle 9.8.0. Hotkey Wheel had no unit tests then; `gradlew build` compiles with no Java warnings.
 
 ## What changed for 26.4
 

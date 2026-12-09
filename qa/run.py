@@ -181,7 +181,7 @@ if RESTART:
     test_names = ['RestartTest']
 if VPF:
     # The elytra switch needs a server it can glide on, so it runs in the pass with Vanilla+ Features.
-    test_names = ['ContainerActionsTest'] + (['ElytraFlightTest'] if os.environ.get('HOTKEY_WHEEL_QA_SERVER') else [])
+    test_names = ['ContainerActionsTest', 'CarriedContainersClientTest'] + (['ElytraFlightTest'] if os.environ.get('HOTKEY_WHEEL_QA_SERVER') else [])
 if os.environ.get('HOTKEY_WHEEL_QA_TESTS'):
     test_names = os.environ['HOTKEY_WHEEL_QA_TESTS'].split(',')
     if any(not name.isidentifier() or not (ROOT / (name + '.java')).is_file() for name in test_names):
@@ -273,7 +273,7 @@ for name in ['key-management-results.json', 'buildprint-menu-results.json', 'too
              'downgrade-results.json', 'move-slot-results.json', 'mod-settings-results.json', 'icon-results.json',
              'control-folder-results.json', 'editor-layout-results.json', 'upgrade-results.json', 'upgrade-source-results.json',
              'restart-results.json', 'layout-scale-results.json', 'container-actions-results.json', 'elytra-results.json',
-             'look-results.json']:
+             'look-results.json', 'carried-containers-results.json']:
     (RUN / name).unlink(missing_ok=True)
 
 
@@ -470,7 +470,8 @@ report_names = {'WheelClientTest': 'results.json', 'KeyManagementTest': 'key-man
                 'EditorLayoutTest': 'editor-layout-results.json', 'UpgradeTest': 'upgrade-results.json',
                 'UpgradeSourceTest': 'upgrade-source-results.json', 'RestartTest': 'restart-results.json',
                 'LayoutScaleTest': 'layout-scale-results.json', 'ContainerActionsTest': 'container-actions-results.json',
-                'ElytraFlightTest': 'elytra-results.json', 'LookTest': 'look-results.json'}
+                'ElytraFlightTest': 'elytra-results.json', 'LookTest': 'look-results.json',
+                'CarriedContainersClientTest': 'carried-containers-results.json'}
 reports = [report_names[name] for name in test_names if name in report_names]
 for name in reports:
     path = RUN / name

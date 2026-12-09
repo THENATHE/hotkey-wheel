@@ -279,7 +279,8 @@ public final class ContainerActionsTest implements FabricClientGameTest {
                     "The slots drop their reason");
             List<String> notes = WheelActions.choices().stream().filter(choice -> WheelActions.opensWheel(choice.control()))
                     .map(WheelActions.Choice::note).toList();
-            check(notes.size() == 3 && notes.stream().allMatch("opens a wheel of them"::equals),
+            // The three shulker box wheels and, since 1.5.0, Carried containers.
+            check(notes.size() == 4 && notes.stream().allMatch("opens a wheel of them"::equals),
                     "The control chooser says each shulker box action opens a wheel of them");
         });
         if (sharedTypes) {

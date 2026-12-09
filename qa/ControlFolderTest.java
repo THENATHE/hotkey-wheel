@@ -193,7 +193,7 @@ public final class ControlFolderTest implements FabricClientGameTest {
         check(actionsAt == (modMenu ? 2 : 1), "Hotkey Wheel actions follows Minecraft controls and Mod settings");
         List<String> actions = folders.get(ControlPickerScreen.ACTIONS_FOLDER);
         List<String> expectedActions = new ArrayList<>(List.of(WheelActions.OPEN_ENDER_CHEST, WheelActions.OPEN_SHULKER_BOX,
-                WheelActions.OPEN_INVENTORY_SHULKER_BOX, WheelActions.OPEN_ENDER_CHEST_SHULKER_BOX));
+                WheelActions.OPEN_INVENTORY_SHULKER_BOX, WheelActions.OPEN_ENDER_CHEST_SHULKER_BOX, WheelActions.CARRIED_CONTAINERS));
         if (!FabricLoader.getInstance().isModLoaded("vpp_mod_suite")) expectedActions.add(WheelActions.ELYTRA_FLIGHT);
         check(new HashSet<>(actions).equals(new HashSet<>(expectedActions)) && actions.size() == expectedActions.size(),
                 "Hotkey Wheel actions holds the container actions, and the elytra switch unless Vanilla++ is installed: " + actions);
