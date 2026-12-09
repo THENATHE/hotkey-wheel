@@ -1,0 +1,190 @@
+{
+  "wheelCount": 1,
+  "safeMode": true,
+  "toolPouchWheel": true,
+  "replaceToolPouchContextualKey": false,
+  "closeBuildprintWithWheelKey": true,
+  "look": "minecraft",
+  "elytraFlightOff": true,
+  "managedBindings": {},
+  "wheels": [
+    {
+      "name": "Wheel 1",
+      "toggleOpen": false,
+      "selectOutside": false,
+      "entries": [
+        {
+          "control": "key.inventory",
+          "icon": "hotkey_wheel:icon/cog",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.drop",
+          "icon": "hotkey_wheel:mod/hotkey_wheel",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "",
+          "icon": "hotkey_wheel:icon/star",
+          "label": "Tools",
+          "holdAction": false,
+          "unbindKey": false,
+          "entries": [
+            {
+              "control": "key.inventory",
+              "icon": "hotkey_wheel:icon/warning",
+              "label": "",
+              "holdAction": false,
+              "unbindKey": false
+            }
+          ]
+        },
+        {
+          "control": "",
+          "icon": "hotkey_wheel:mod/fabric-api",
+          "label": "Mods",
+          "holdAction": false,
+          "unbindKey": false,
+          "entries": []
+        },
+        {
+          "control": "key.togglePerspective",
+          "icon": "hotkey_wheel:mod/hkwqa_removed_mod",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        }
+      ]
+    },
+    {
+      "name": "Wheel 2",
+      "toggleOpen": false,
+      "selectOutside": false,
+      "entries": [
+        {
+          "control": "key.inventory",
+          "icon": "minecraft:chest",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.swapOffhand",
+          "icon": "minecraft:shield",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.drop",
+          "icon": "minecraft:dropper",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.togglePerspective",
+          "icon": "minecraft:spyglass",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.chat",
+          "icon": "minecraft:oak_sign",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.command",
+          "icon": "minecraft:command_block",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.screenshot",
+          "icon": "minecraft:glass",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.advancements",
+          "icon": "minecraft:bookshelf",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        }
+      ]
+    },
+    {
+      "name": "Wheel 3",
+      "toggleOpen": false,
+      "selectOutside": false,
+      "entries": [
+        {
+          "control": "key.inventory",
+          "icon": "minecraft:chest",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.swapOffhand",
+          "icon": "minecraft:shield",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.drop",
+          "icon": "minecraft:dropper",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.togglePerspective",
+          "icon": "minecraft:spyglass",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.chat",
+          "icon": "minecraft:oak_sign",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.command",
+          "icon": "minecraft:command_block",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.screenshot",
+          "icon": "minecraft:glass",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "key.advancements",
+          "icon": "minecraft:bookshelf",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        }
+      ]
+    }
+  ]
+}

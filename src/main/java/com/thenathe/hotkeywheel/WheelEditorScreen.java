@@ -219,10 +219,17 @@ public final class WheelEditorScreen extends LookScreen {
         offset = endSection(offset + 20);
 
         offset = beginSection("Hotkey Wheel actions", offset);
-        offset = wrappedCaption("Open ender chest and three shulker box wheels (every box, the inventory's, or the ender chest's) "
-                + "are in the control chooser under Hotkey Wheel actions. They need Vanilla+ Features on the server."
-                + containerStatus(), offset);
+        offset = wrappedCaption("Open ender chest, three shulker box wheels (every box, the inventory's, or the ender chest's) "
+                + "and Carried containers (your ender chest and the inventory's boxes) are in the control chooser under "
+                + "Hotkey Wheel actions. They need Vanilla+ Features on the server." + containerStatus(), offset);
         offset += 4;
+        contentButton("Ender chest boxes in Carried containers: " + (draft.enderChestBoxesInCarriedWheel() ? "ON" : "OFF"), offset, rowWidth, left, button -> {
+            draft.setEnderChestBoxesInCarriedWheel(!draft.enderChestBoxesInCarriedWheel());
+            rebuildWidgets();
+        }, "Carried containers also lists the shulker boxes inside your ender chest, after the inventory's, while you carry an ender chest. "
+                + "The last list is kept in memory until you leave the server, so the wheel opens at once while it is checked again; "
+                + "a box chosen before the check is opened only if it is still there, unchanged.");
+        offset += 26;
         if (ElytraFlight.offered()) {
             offset = wrappedCaption("Elytra flight is " + (WheelConfig.get().elytraFlightOff() ? "off" : "on")
                     + ". Switch it from a wheel, with the Toggle elytra flight key in Key Binds, or with /hotkeywheel elytra.", offset);

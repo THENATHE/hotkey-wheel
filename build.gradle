@@ -32,6 +32,9 @@ dependencies {
     } else {
         compileOnly 'maven.modrinth:tool-pouch:LDL8NLQd' // 1.2.0+26.3
     }
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 processResources {
     inputs.property 'version', project.version
@@ -47,4 +50,4 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 jar { from('LICENSE') }
-test { failOnNoDiscoveredTests = false }
+test { useJUnitPlatform() }

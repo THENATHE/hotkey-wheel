@@ -36,6 +36,8 @@ public final class WheelConfig {
     public String accent;
     // True while starting a glide is switched off; only written while it is.
     public Boolean elytraFlightOff;
+    // True when Carried containers also lists the boxes inside the ender chest; only written while it does.
+    public Boolean enderChestBoxesInCarriedWheel;
     public Map<String, String> managedBindings = new LinkedHashMap<>();
     public List<Wheel> wheels = new ArrayList<>();
 
@@ -137,6 +139,10 @@ public final class WheelConfig {
 
     public void setElytraFlightOff(boolean off) { elytraFlightOff = off ? true : null; }
 
+    public boolean enderChestBoxesInCarriedWheel() { return Boolean.TRUE.equals(enderChestBoxesInCarriedWheel); }
+
+    public void setEnderChestBoxesInCarriedWheel(boolean listed) { enderChestBoxesInCarriedWheel = listed ? true : null; }
+
     /**
      * Copies the settings that are saved the moment they change, the look and the elytra switch, from the
      * saved settings into an editor draft, so saving the draft never turns them back.
@@ -157,14 +163,19 @@ public final class WheelConfig {
         return save(updated);
     }
 
-    public WheelConfig copy() { return GSON.fromJson(GSON.toJson(this), WheelConfig.class); }
+    public WheelConfig copy() { return fromJson(toJson()); }
+
+    /** The settings as they are written to hotkey-wheel.json. */
+    String toJson() { return GSON.toJson(this); }
+
+    static WheelConfig fromJson(String json) { return GSON.fromJson(json, WheelConfig.class); }
 
     public static Path path() { return FabricLoader.getInstance().getConfigDir().resolve("hotkey-wheel.json"); }
 
     public static void load() {
         if (!Files.isRegularFile(path())) return;
         try {
-            WheelConfig loaded = GSON.fromJson(Files.readString(path()), WheelConfig.class);
+            WheelConfig loaded = fromJson(Files.readString(path()));
             if (loaded == null) throw new IOException("Empty configuration");
             loaded.normalize();
             current = loaded;
@@ -188,7 +199,7 @@ public final class WheelConfig {
             validated.normalize();
             Files.createDirectories(path().getParent());
             temporary = Files.createTempFile(path().getParent(), ".hotkey-wheel-", ".json");
-            Files.writeString(temporary, GSON.toJson(validated));
+            Files.writeString(temporary, validated.toJson());
             Files.move(temporary, path(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             current = validated;
             return true;
@@ -210,6 +221,7 @@ public final class WheelConfig {
         setLightLook(lightLook());
         setAccentChoice(accentChoice());
         setElytraFlightOff(elytraFlightOff());
+        setEnderChestBoxesInCarriedWheel(enderChestBoxesInCarriedWheel());
         if (managedBindings == null) managedBindings = new LinkedHashMap<>();
         if (wheels == null) wheels = new ArrayList<>();
         while (wheels.size() < 3) wheels.add(new Wheel());

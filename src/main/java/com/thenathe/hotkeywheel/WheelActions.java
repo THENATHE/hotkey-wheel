@@ -18,8 +18,10 @@ public final class WheelActions {
     public static final String OPEN_SHULKER_BOX = PREFIX + "open_shulker_box";
     public static final String OPEN_INVENTORY_SHULKER_BOX = PREFIX + "open_shulker_box/inventory";
     public static final String OPEN_ENDER_CHEST_SHULKER_BOX = PREFIX + "open_shulker_box/ender_chest";
+    // The carried ender chest and the inventory's shulker boxes in one wheel.
+    public static final String CARRIED_CONTAINERS = PREFIX + "carried_containers";
     private static final List<String> CONTAINER_ACTIONS = List.of(OPEN_ENDER_CHEST, OPEN_SHULKER_BOX,
-            OPEN_INVENTORY_SHULKER_BOX, OPEN_ENDER_CHEST_SHULKER_BOX);
+            OPEN_INVENTORY_SHULKER_BOX, OPEN_ENDER_CHEST_SHULKER_BOX, CARRIED_CONTAINERS);
 
     public record Choice(String control, String name, String note) {}
 
@@ -37,6 +39,7 @@ public final class WheelActions {
             case OPEN_SHULKER_BOX -> ContainerRequests.chooserUnavailable(ContainerRequests.Scope.EVERYWHERE);
             case OPEN_INVENTORY_SHULKER_BOX -> ContainerRequests.chooserUnavailable(ContainerRequests.Scope.INVENTORY);
             case OPEN_ENDER_CHEST_SHULKER_BOX -> ContainerRequests.chooserUnavailable(ContainerRequests.Scope.ENDER_CHEST);
+            case CARRIED_CONTAINERS -> ContainerRequests.carriedUnavailable();
             default -> "needs a newer Hotkey Wheel";
         };
     }
@@ -44,7 +47,7 @@ public final class WheelActions {
     /** Whether the action opens a wheel of its own, so its slot is marked like a folder. */
     public static boolean opensWheel(String control) {
         return control.equals(OPEN_SHULKER_BOX) || control.equals(OPEN_INVENTORY_SHULKER_BOX)
-                || control.equals(OPEN_ENDER_CHEST_SHULKER_BOX);
+                || control.equals(OPEN_ENDER_CHEST_SHULKER_BOX) || control.equals(CARRIED_CONTAINERS);
     }
 
     public static boolean available(String control) {
@@ -58,6 +61,7 @@ public final class WheelActions {
             case OPEN_SHULKER_BOX -> "Shulker boxes";
             case OPEN_INVENTORY_SHULKER_BOX -> "Shulker boxes in the inventory";
             case OPEN_ENDER_CHEST_SHULKER_BOX -> "Shulker boxes in the ender chest";
+            case CARRIED_CONTAINERS -> CarriedContainers.TITLE;
             default -> control.substring(PREFIX.length());
         };
     }
@@ -89,6 +93,7 @@ public final class WheelActions {
             case OPEN_SHULKER_BOX -> ContainerRequests.chooseShulkerBox(client, ContainerRequests.Scope.EVERYWHERE);
             case OPEN_INVENTORY_SHULKER_BOX -> ContainerRequests.chooseShulkerBox(client, ContainerRequests.Scope.INVENTORY);
             case OPEN_ENDER_CHEST_SHULKER_BOX -> ContainerRequests.chooseShulkerBox(client, ContainerRequests.Scope.ENDER_CHEST);
+            case CARRIED_CONTAINERS -> ContainerRequests.openCarried(client);
             default -> {
                 if (client.player != null) client.player.sendOverlayMessage(Component.literal(label(control) + "."));
             }

@@ -16,12 +16,15 @@ import net.minecraft.world.item.ItemStack;
  * Chooses a shulker box to open from the list a Vanilla+ Features server sent, twelve to a page, drawn like the
  * Tool Pouch item radial. It closes as soon as the inventory changes, since the list may no longer match it. The
  * client never sees the ender chest's contents; a box that moved there is refused by the server as stale.
+ * Carried containers may replace the entries while it is open, when the server's answer differs from the
+ * remembered list it was drawn from.
  */
 public final class ContainerRadialScreen extends Screen implements ItemRadial {
     private static final int PAGE_SIZE = 12;
     private static final String HINT = "Click to open · right click or Esc to cancel";
-    private final List<ContainerProtocol.Entry> entries;
+    private List<ContainerProtocol.Entry> entries;
     private final String heading;
+    private final String order;
     // The inventory's stacks when the list arrived, and a copy of each to compare with once a slot holds another.
     private ItemStack[] stacksWhenListed;
     private ItemStack[] copiesWhenListed;
@@ -35,9 +38,24 @@ public final class ContainerRadialScreen extends Screen implements ItemRadial {
     private List<RadialGeometry.Run> ring = List.of();
 
     public ContainerRadialScreen(List<ContainerProtocol.Entry> entries, String heading) {
+        this(entries, heading, "A to Z, then by slot");
+    }
+
+    /** {@code order} says how the entries are sorted, under the radial while there is a single page. */
+    public ContainerRadialScreen(List<ContainerProtocol.Entry> entries, String heading, String order) {
         super(Component.literal(heading));
         this.entries = List.copyOf(entries);
         this.heading = heading;
+        this.order = order;
+    }
+
+    List<ContainerProtocol.Entry> entries() { return entries; }
+
+    /** Shows a newer list in place, keeping the page where it can. */
+    void replaceEntries(List<ContainerProtocol.Entry> replacement) {
+        entries = List.copyOf(replacement);
+        page = Math.min(page, pageCount() - 1);
+        ring = RadialGeometry.ring(innerRadius, radius, visibleCount());
     }
 
     @Override
@@ -218,7 +236,7 @@ public final class ContainerRadialScreen extends Screen implements ItemRadial {
             graphics.centeredText(font, font.plainSubstrByWidth(label, width - 24), centerX, centerY + radius + RadialGeometry.NAME_OFFSET, WheelUi.TEXT);
         }
         String cycle = HotkeyWheelClient.CYCLE_KEY.getTranslatedKeyMessage().getString();
-        String pages = pageCount() > 1 ? "Cycle page: " + cycle + " · arrows or scroll" : "A to Z, then by slot · cycle key: " + cycle;
+        String pages = pageCount() > 1 ? "Cycle page: " + cycle + " · arrows or scroll" : order + " · cycle key: " + cycle;
         graphics.centeredText(font, pages, centerX, centerY + radius + RadialGeometry.KEY_LINE_OFFSET, WheelUi.GOLD);
         int hintY = centerY + radius + RadialGeometry.HINT_OFFSET;
         for (FormattedCharSequence line : WheelUi.hintLines(font, HINT, width)) {

@@ -1,0 +1,91 @@
+{
+  "wheelCount": 2,
+  "safeMode": false,
+  "toolPouchWheel": false,
+  "replaceToolPouchContextualKey": true,
+  "closeBuildprintWithWheelKey": true,
+  "accent": "purple",
+  "managedBindings": {
+    "key.togglePerspective": "key.keyboard.f5"
+  },
+  "wheels": [
+    {
+      "name": "Boxes",
+      "toggleOpen": false,
+      "selectOutside": true,
+      "entries": [
+        {
+          "control": "hotkey_wheel:action/open_shulker_box",
+          "icon": "minecraft:shulker_box",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "hotkey_wheel:action/open_shulker_box/inventory",
+          "icon": "minecraft:purple_shulker_box",
+          "label": "Mine",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "hotkey_wheel:action/open_shulker_box/ender_chest",
+          "icon": "minecraft:ender_chest",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "hotkey_wheel:action/open_ender_chest",
+          "icon": "minecraft:ender_eye",
+          "label": "",
+          "holdAction": false,
+          "unbindKey": false
+        },
+        {
+          "control": "",
+          "icon": "hotkey_wheel:icon/arrow_up",
+          "label": "Travel",
+          "holdAction": false,
+          "unbindKey": false,
+          "entries": [
+            {
+              "control": "hotkey_wheel:action/elytra_flight",
+              "icon": "minecraft:elytra",
+              "label": "",
+              "holdAction": false,
+              "unbindKey": false
+            },
+            {
+              "control": "key.togglePerspective",
+              "icon": "minecraft:spyglass",
+              "label": "Camera",
+              "holdAction": false,
+              "unbindKey": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Second",
+      "toggleOpen": true,
+      "selectOutside": false,
+      "entries": [
+        {
+          "control": "key.inventory",
+          "icon": "minecraft:chest",
+          "label": "",
+          "holdAction": true,
+          "unbindKey": false
+        }
+      ]
+    },
+    {
+      "name": "Wheel 3",
+      "toggleOpen": false,
+      "selectOutside": false,
+      "entries": []
+    }
+  ]
+}
