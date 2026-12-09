@@ -555,8 +555,8 @@ public final class WheelEditorScreen extends LookScreen {
             } else {
                 widget.setY(y);
             }
-            widget.visible = y >= viewportTop && y + rowHeight <= viewportBottom;
-            if (!widget.visible && getFocused() == widget) clearFocus();
+            widget.setVisible(y >= viewportTop && y + rowHeight <= viewportBottom);
+            if (!widget.isVisible() && getFocused() == widget) clearFocus();
         }
     }
 
@@ -641,7 +641,9 @@ public final class WheelEditorScreen extends LookScreen {
     protected boolean titleNoteIsError() { return capturingKey < 0 && !error.isEmpty(); }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         positionContent();
         Look look = Look.current();
         graphics.enableScissor(panelX + 1, viewportTop, panelX + panelWidth - 1, viewportBottom);
@@ -663,7 +665,7 @@ public final class WheelEditorScreen extends LookScreen {
                 }
             }
         }
-        for (ContentWidget row : contentWidgets) row.widget().extractRenderState(graphics, mouseX, mouseY, delta);
+        for (ContentWidget row : contentWidgets) row.widget().extractRenderState(graphics);
         graphics.disableScissor();
         if (maxScroll() > 0) {
             int track = viewportBottom - viewportTop;
@@ -673,7 +675,7 @@ public final class WheelEditorScreen extends LookScreen {
             graphics.fill(barX, viewportTop, barX + 3, viewportBottom, look.house() ? look.colors().well() : 0x33000000);
             graphics.fill(barX, thumbY, barX + 3, thumbY + thumb, look.house() ? look.colors().accent() : 0xFF8B8B8B);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics);
         if (describeInNav) extractDescription(graphics, look, mouseX, mouseY);
         extractAccentPopup(graphics, mouseX, mouseY);
     }
@@ -701,9 +703,9 @@ public final class WheelEditorScreen extends LookScreen {
         for (var described : descriptions.entrySet()) {
             AbstractWidget widget = described.getKey();
             boolean clipped = isContent(widget) && (mouseY < viewportTop || mouseY >= viewportBottom);
-            if (widget.visible && !clipped && widget.isMouseOver(mouseX, mouseY)) return described.getValue();
+            if (widget.isVisible() && !clipped && widget.isMouseOver(mouseX, mouseY)) return described.getValue();
         }
-        if (getFocused() instanceof AbstractWidget focused && focused.visible && descriptions.containsKey(focused)
+        if (getFocused() instanceof AbstractWidget focused && focused.isVisible() && descriptions.containsKey(focused)
                 && minecraft.getLastInputType().isKeyboard()) {
             return descriptions.get(focused);
         }

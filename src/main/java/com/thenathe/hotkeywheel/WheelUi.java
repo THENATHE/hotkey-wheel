@@ -80,7 +80,7 @@ final class WheelUi {
         void showFolderMark() { folderMark = true; }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor graphics) {
             Look look = Look.current();
             boolean hot = Ink.hot(this);
             look.plate(graphics, getX(), getY(), getWidth(), getHeight(), true, hot, false);

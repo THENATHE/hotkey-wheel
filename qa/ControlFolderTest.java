@@ -44,7 +44,7 @@ public final class ControlFolderTest implements FabricClientGameTest {
     }
 
     private static void press(Button button) {
-        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
     }
 
     private static List<Button> buttons(Screen screen) {
@@ -112,7 +112,7 @@ public final class ControlFolderTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 Screen picker = client.gui.screen();
                 check(button(picker, "‹ All folders").active, "Inside a folder the first row leads back");
-                picker.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+                picker.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false));
                 check(client.gui.screen() == picker && hasButton(picker, ControlPickerScreen.MINECRAFT_FOLDER),
                         "Escape inside a folder goes back to the folder list instead of closing");
                 String folder = FabricLoader.getInstance().isModLoaded("toolpouch") ? modName("toolpouch")
@@ -257,7 +257,7 @@ public final class ControlFolderTest implements FabricClientGameTest {
         press(button(choosing, ControlPickerScreen.MINECRAFT_FOLDER));
         // Page through the folder, as a player would, to the Inventory category.
         for (int page = 0; page < 10 && !hasButton(choosing, inventory); page++) {
-            choosing.keyPressed(new KeyEvent(InputConstants.KEY_PAGEDOWN, 0, 0));
+            choosing.keyPressed(new KeyEvent(InputConstants.KEY_PAGEDOWN, 0, 0, false));
         }
         check(button(choosing, "‹ All folders").active, "Every page of a folder leads back");
         press(button(choosing, inventory));

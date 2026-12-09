@@ -1166,7 +1166,7 @@ public final class BuildprintMenuTest implements FabricClientGameTest {
                     .map(net.minecraft.client.gui.components.AbstractButton.class::cast)
                     .filter(widget -> widget.getMessage().getString().equals(label))
                     .findFirst().orElseThrow(() -> new AssertionError("Missing button '" + label + "' in " + screen.getClass().getName()));
-            if (!button.active || !button.visible) throw new AssertionError("Unavailable button '" + label + "'");
+            if (!button.active || !button.isVisible()) throw new AssertionError("Unavailable button '" + label + "'");
             return new double[] {
                     (button.getX() + button.getWidth() / 2.0) * client.getWindow().getScreenWidth() / screen.width,
                     (button.getY() + button.getHeight() / 2.0) * client.getWindow().getScreenHeight() / screen.height};

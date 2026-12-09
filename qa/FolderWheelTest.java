@@ -98,7 +98,7 @@ public final class FolderWheelTest implements FabricClientGameTest {
     }
 
     private static void press(Button button) {
-        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
     }
 
     private static WheelConfig.Entry slot(String control, String icon) {
@@ -502,7 +502,7 @@ public final class FolderWheelTest implements FabricClientGameTest {
         press(button(client.gui.screen(), "Keep"));
         check(client.gui.screen() == editor && hasButton(editor, "Open folder: Tools"), "Keep leaves the folder in place");
         press(button(editor, "Remove"));
-        client.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+        client.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false));
         check(client.gui.screen() == editor && hasButton(editor, "Open folder: Tools"), "Escape on the question keeps the folder");
         press(button(editor, "Remove"));
         press(button(client.gui.screen(), "Remove folder"));
@@ -636,7 +636,7 @@ public final class FolderWheelTest implements FabricClientGameTest {
             client.gui.setScreen(editor);
             press(button(editor, "Open folder: Tools"));
             press(button(editor, "Slot 2: Folder Deep"));
-            editor.keyPressed(new KeyEvent(InputConstants.KEY_PAGEDOWN, 0, 0));
+            editor.keyPressed(new KeyEvent(InputConstants.KEY_PAGEDOWN, 0, 0, false));
             check(breadcrumb(editor, "Wheel 1").active && hasButton(editor, "Open folder: Deep"), "The in-game editor opens the Tools folder");
         });
         context.waitTicks(3);
@@ -1249,7 +1249,7 @@ public final class FolderWheelTest implements FabricClientGameTest {
             int gold = matching(image, scale, x, y, x + ControlsMarker.SIZE, y + ControlsMarker.SIZE, 0xF1C56C, 40);
             check(yellow >= 60 && gold >= 80, name + ": the conflict stripe and the marker both show, side by side ("
                     + yellow + " stripe, " + gold + " marker pixels)");
-            ((Button) inventory.resetButton()).onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+            ((Button) inventory.resetButton()).onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
             check(client.options.keyInventory.isDefault(), name + ": Reset still works on a marked row");
             KeyMapping.resetMapping();
         });

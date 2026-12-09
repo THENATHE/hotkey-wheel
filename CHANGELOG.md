@@ -1,5 +1,16 @@
 # Changes
 
+## 1.4.0+26.4
+
+- **Minecraft 26.4.** Hotkey Wheel now runs on Minecraft 26.4 with Fabric Loader 0.20.1 or newer and Fabric API 0.169.2+26.4 or newer, and no longer on 26.3; 1.3.0 stays the release for 26.3. Everything 1.3.0 does works as before: the three wheels and their folders, the editor in both looks, the control chooser and icon picker, the Key Binds marker, the elytra flight switch, Mod settings slots, the Buildprint menus closed with the original opener, and the shulker box and ender chest wheels on servers running Vanilla+ Features.
+- Settings and keys saved by 1.3.0 and earlier on 26.3 load on 26.4 and save back byte for byte. Slots whose mod is not installed on 26.4 keep their setting and show as unavailable, as before.
+- Mod icons in the icon picker are uploaded through 26.4's new texture system and still freed when no screen or saved slot needs them.
+- Fabric API 0.167 added a Mod Protocol API module with an icon of its own; the icon picker still lists Fabric API once.
+- Works with Buildprint 0.2.0+26.4 and with Vanilla+ Features 1.3.0+26.4 on the server, on the client, or both. The container messages are unchanged (protocol 1).
+- Verified in a game on Vulkan: on its own, with Buildprint 0.2.0+26.4 and Sorted 0.2.0+26.4, against a dedicated server running Vanilla+ Features 1.3.0+26.4 with and without Vanilla+ Features on the client, and on a server without either mod. The upgrade checks loaded settings from 1.0.11, 1.1.1, 1.2.1 and the released 1.3.0 jar, and a launcher profile last saved by 1.2.1. See [QA.md](QA.md).
+- **Known faults:** a long Description is cut off at the bottom of its box at GUI scale 3 in a 1280×800 window. 1.3.0 does the same. The QA packager (`qa/package_release.py`) still expects the 26.3 matrix with Vanilla++, Blocktone and Polymer, so this release was filed without it.
+- **Not tested:** Mod Menu, Controlling, Tool Pouch and Polymer, which have no 26.4 release yet; their integrations stay in the code and switch on when they update. Vanilla++ is retired and Blocktone for Buildprint is not being ported, so neither is checked any more. The OpenGL backend, Sodium, macOS and Windows were not run.
+
 ## 1.3.0+26.3
 
 - **Shulker box wheels:** **Open shulker box…** is now **Shulker boxes**, a wheel of shulker boxes only; ender chests are no longer listed in it. Two new actions, **Shulker boxes in the inventory** (hotbar, inventory and offhand) and **Shulker boxes in the ender chest**, list only the boxes in that place. The ender chest's boxes are only listed while you carry an ender chest, and the ender chest's wheel is unavailable when the server has switched nested opening off. Slots saved by 1.2 with Open shulker box… keep their setting and open the new Shulker boxes wheel.

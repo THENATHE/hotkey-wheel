@@ -65,10 +65,10 @@ public final class LookDialog extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         Look look = Look.current();
         if (!look.house() && minecraft.level != null) extractTransparentBackground(graphics);
-        else super.extractBackground(graphics, mouseX, mouseY, delta);
+        else super.extractBackground(graphics);
         look.panel(graphics, boxX, boxY, boxWidth, boxHeight);
         int y = boxY + PAD;
         for (FormattedCharSequence line : titleLines) {

@@ -355,7 +355,7 @@ public final class LookTest implements FabricClientGameTest {
         List<String> shortened = new ArrayList<>();
         Minecraft client = Minecraft.getInstance();
         for (var child : screen.children()) {
-            if (!(child instanceof AbstractWidget widget) || !widget.visible) continue;
+            if (!(child instanceof AbstractWidget widget) || !widget.isVisible()) continue;
             String label = widget.getMessage().getString();
             boxes.add(widget instanceof LookTextField field ? frame(field, label) : new Box(label, widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()));
             // The light/dark switch draws a sun or moon; its label is only read out.
@@ -472,7 +472,7 @@ public final class LookTest implements FabricClientGameTest {
     }
 
     private static void press(Button button) {
-        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
     }
 
     private static Button button(Screen screen, String prefix) {

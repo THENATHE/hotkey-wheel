@@ -32,7 +32,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 
@@ -57,7 +56,7 @@ public final class IconPickerTest implements FabricClientGameTest {
     }
 
     private static void press(Button button) {
-        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
     }
 
     private static Button button(Screen screen, String prefix) {
@@ -180,18 +179,18 @@ public final class IconPickerTest implements FabricClientGameTest {
         TextureManager textures = client.getTextureManager();
         Identifier wide = ModIcons.texture(WIDE).orElseThrow(() -> new AssertionError("The non-square icon loads"));
         var loaded = textures.getTexture(wide);
-        var pixels = ((DynamicTexture) loaded).getPixels();
-        check(pixels.getWidth() == 64 && pixels.getHeight() == 64, "Mod icons are fitted into a 64 by 64 texture");
-        check(pixels.getPixel(32, 2) >>> 24 == 0 && pixels.getPixel(32, 32) >>> 24 == 255 && pixels.getPixel(2, 32) >>> 24 == 255,
-                "A wide icon keeps its proportions, centred with transparent bands above and below");
+        // From 26.4 the fitted picture lives only on the GPU; the picker's screenshot shows the wide icon's proportions.
+        check(loaded.textureView().getWidth(0) == 64 && loaded.textureView().getHeight(0) == 64,
+                "Mod icons are fitted into a 64 by 64 texture");
         check(ModIcons.texture(WIDE).orElseThrow().equals(wide), "An icon is uploaded once and then reused");
         for (String modId : UNUSABLE) {
             check(ModIcons.texture(modId).isEmpty(), modId + ": an unusable icon is refused without a crash");
         }
         check(ModIcons.texture("hkwqa_removed_mod").isEmpty(), "A mod that is not installed has no icon texture");
         ModIcons.releaseExcept(Set.of());
-        check(textures.getTexture(wide) != loaded, "Releasing frees the uploaded texture");
-        check(ModIcons.texture(WIDE).isPresent() && textures.getTexture(wide) instanceof DynamicTexture,
+        check(loaded.textureView().texture().isClosed() && textures.getTexture(wide) != loaded,
+                "Releasing frees the uploaded texture");
+        check(ModIcons.texture(WIDE).isPresent() && textures.getTexture(wide).textureView().getWidth(0) == 64,
                 "A released icon loads again when it is next needed");
     }
 
@@ -413,7 +412,7 @@ public final class IconPickerTest implements FabricClientGameTest {
             // A key that only works inside a wheel, so its persistence is checked after the restart too.
             press(button(editor, "General"));
             press(button(editor, "Settings from an open wheel"));
-            editor.keyPressed(new KeyEvent(InputConstants.KEY_P, 0, 0));
+            editor.keyPressed(new KeyEvent(InputConstants.KEY_P, 0, 0, false));
             press(button(editor, "Save"));
             check(HotkeyWheelClient.SETTINGS_KEY.matches(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_P)),
                     "The editor binds the settings key");

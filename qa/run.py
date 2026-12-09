@@ -8,45 +8,42 @@ import struct
 import subprocess
 import sys
 import time
+import urllib.request
 import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parent
-PROFILE = Path(os.environ.get('HOTKEY_WHEEL_PROFILE', str(Path.home() / '.local/share/ModrinthApp/profiles/Vanilla Fast')))
-META = Path(os.environ.get('HOTKEY_WHEEL_META', str(PROFILE.parents[1] / 'meta')))
+META = Path(os.environ.get('HOTKEY_WHEEL_META', str(Path.home() / '.local/share/ModrinthApp/meta')))
 CACHE = Path.home() / '.gradle/caches/modules-2/files-2.1'
-BASELINE = '--api-baseline' in sys.argv
-PREVIOUS = '--api-previous' in sys.argv
-LEGACY = '--legacy' in sys.argv
-POLYMER = '--polymer' in sys.argv
-SUITE = '--suite' in sys.argv or POLYMER
-# Standalone Tool Pouch with Buildprint, for Tool Pouch releases newer than the copy nested in the suite.
-TOOLPOUCH = '--toolpouch' in sys.argv
-INTEGRATED = '--integrated' in sys.argv or SUITE or TOOLPOUCH or BASELINE or PREVIOUS or LEGACY
+MINECRAFT = '26.4'
+LOADER = '0.20.1'
+FABRIC_API = os.environ.get('HOTKEY_WHEEL_FABRIC_API_VERSION', '0.169.2+26.4')
+# The Vanilla++ suite (retired), Blocktone (not ported), Tool Pouch and Polymer (no 26.4 builds) have no 26.4
+# profiles; their fixtures stay in qa/ and switch their checks off when those mods are absent.
+INTEGRATED = '--integrated' in sys.argv
 # The Vanilla+ Features profile joins separate dedicated servers (see test_server.py), one per pass: one with
 # Vanilla+ Features at HOTKEY_WHEEL_QA_SERVER, or one without it at HOTKEY_WHEEL_QA_PLAIN_SERVER. --vpf-client also
 # puts Vanilla+ Features on this client, so both mods share its payload types; --sorted adds Sorted alone.
 VPF = '--vpf' in sys.argv
 VPF_CLIENT = '--vpf-client' in sys.argv
 SORTED = '--sorted' in sys.argv
+# The low power lane (client_slot.sh --light): a 2 GB heap, short render and simulation distances and a small
+# window. HOTKEY_WHEEL_QA_SIZE (for example 1920x1080) sets the window for picture runs in the ordinary lane.
+LIGHT = '--light' in sys.argv or os.environ.get('CLIENT_SLOT_LIGHT') == '1'
+SIZE = os.environ.get('HOTKEY_WHEEL_QA_SIZE', '854x480' if LIGHT else '1280x800')
+WIDTH, HEIGHT = (int(side) for side in SIZE.split('x'))
+# Vulkan is 26.4's default and the owner's; HOTKEY_WHEEL_QA_API=opengl checks the other backend.
+GRAPHICS_API = os.environ.get('HOTKEY_WHEEL_QA_API', 'vulkan')
 if VPF and INTEGRATED:
     raise SystemExit('The Vanilla+ Features profile keeps the client small; add --sorted rather than an integrated profile.')
-# Blocktone pins one exact Buildprint release, so a new Buildprint can be checked before its Blocktone build exists.
-BLOCKTONE = INTEGRATED and '--no-blocktone' not in sys.argv
-# The supported Buildprint release and its matching Blocktone; set both to check a newer pair.
-CURRENT_BUILDPRINT = os.environ.get('HOTKEY_WHEEL_BUILDPRINT_VERSION', '0.1.41+26.3')
-CURRENT_BLOCKTONE = os.environ.get('HOTKEY_WHEEL_BLOCKTONE_VERSION', '0.1.41')
-BUILDPRINT_VERSION = '0.1.16+26.x' if LEGACY else '0.1.17+26.x' if BASELINE else '0.1.18+26.x' if PREVIOUS else CURRENT_BUILDPRINT
-BLOCKTONE_VERSION = '0.1.20' if LEGACY else '0.1.23' if BASELINE or PREVIOUS else CURRENT_BLOCKTONE
-SUITE_VERSION = os.environ.get('HOTKEY_WHEEL_SUITE_VERSION', '1.5.3+26.3')
-TOOLPOUCH_VERSION = os.environ.get('HOTKEY_WHEEL_TOOLPOUCH_VERSION', '1.2.0+26.3')
-SUITE_TOOLPOUCH_VERSION = None
-BRBR_VERSION = os.environ.get('HOTKEY_WHEEL_BRBR_VERSION', '1.11.8+26.3')
-POLYMER_VERSION = os.environ.get('HOTKEY_WHEEL_POLYMER_VERSION', '0.18.7+26.3')
+# The supported Buildprint release, and Sorted, which Hotkey Wheel detects. Both are original developer releases,
+# taken from their Modrinth files and checked against the SHA-512 Modrinth publishes.
+CURRENT_BUILDPRINT = os.environ.get('HOTKEY_WHEEL_BUILDPRINT_VERSION', '0.2.0+26.4')
+BUILDPRINT_VERSION = CURRENT_BUILDPRINT
+UPSTREAM = json.loads((ROOT / 'upstream-inputs.json').read_text())['runtime']
 WORKSPACE = ROOT.parents[2]
-if sum([BASELINE, PREVIOUS, LEGACY, SUITE, TOOLPOUCH]) > 1:
-    raise SystemExit('Baseline and legacy modes are separate integrated profiles.')
-RUN = Path(os.environ.get('HOTKEY_WHEEL_QA_RUN_ROOT', str(ROOT / ('legacy' if LEGACY else 'api-baseline' if BASELINE else 'api-previous' if PREVIOUS else 'vpf-shared' if '--vpf-client' in sys.argv else 'vpf' if '--vpf' in sys.argv else 'suite-polymer' if POLYMER else 'suite' if SUITE else 'toolpouch' if TOOLPOUCH else 'integrated' if INTEGRATED else 'minimal'))))
+# Resolved, because the game runs with its own folder as the working directory.
+RUN = Path(os.environ.get('HOTKEY_WHEEL_QA_RUN_ROOT', str(ROOT / ('vpf-shared' if VPF_CLIENT else 'vpf' if VPF else 'integrated' if INTEGRATED else 'minimal')))).resolve()
 RUN.mkdir(parents=True, exist_ok=True)
 GAME = RUN / 'game'
 MODS = GAME / 'mods'
@@ -56,75 +53,42 @@ if (GAME / 'config').exists():
 MODS.mkdir(parents=True, exist_ok=True)
 for old in MODS.glob('*.jar'):
     old.unlink()
-patterns = ['fabric-api-*.jar']
-if INTEGRATED:
-    patterns += ['Controlling-*.jar', 'Searchables-*.jar', 'modmenu-*.jar',
-                 'sorted-fabric-*.jar',
-                 'yet_another_config_lib*.jar']
-if SUITE:
-    patterns += ['fzzy_config-0.7.7+fix3+26.3.jar',
-                 'cloth-config-*.jar', 'fabric-language-kotlin-*.jar', 'codecui-*.jar', 'mixson-*.jar']
-if TOOLPOUCH:
-    patterns += ['fzzy_config-0.7.7+fix3+26.3.jar', 'fabric-language-kotlin-*.jar']
-if SORTED and not INTEGRATED:
-    patterns.append('sorted-fabric-*.jar')
-for pattern in patterns:
-    matches = list((PROFILE / 'mods').glob(pattern))
-    if len(matches) != 1:
-        raise SystemExit(f'Expected one profile dependency for {pattern}; found {len(matches)}')
-    shutil.copy2(matches[0], MODS / matches[0].name)
-if SUITE:
-    for variable, default, mod_id in [
-        ('HOTKEY_WHEEL_SUITE_JAR', WORKSPACE / 'Builds/Minecraft/Vanilla++ Quality of Life Suite/Main Plugin' / SUITE_VERSION / f'vanilla-plusplus-quality-of-life-suite-{SUITE_VERSION}.jar', 'vpp_mod_suite'),
-        ('HOTKEY_WHEEL_BRBR_JAR', WORKSPACE / 'Builds/Minecraft/Better Recipe Book/Main Plugin - Version Port' / BRBR_VERSION / f'better-recipe-book-rebetterered-{BRBR_VERSION}.jar', 'brb'),
-    ]:
-        source = Path(os.environ.get(variable, str(default)))
+
+
+def cached(group, name, version):
+    return next((CACHE / group / name / version).glob(f'*/{name}-{version}.jar'))
+
+
+def upstream(name, fallback):
+    """An original developer release named in upstream-inputs.json, refused unless it matches Modrinth's SHA-512.
+    Without a local copy it is downloaded once from Modrinth into qa/deps/."""
+    record = UPSTREAM[name]
+    source = Path(os.environ.get(record['override'], str(fallback)))
+    if not source.is_file() and record.get('url'):
+        source = ROOT / 'deps' / record['file']
         if not source.is_file():
-            raise SystemExit(f'Missing pinned integration artifact: {source}')
-        with zipfile.ZipFile(source) as archive:
-            metadata = json.loads(archive.read('fabric.mod.json'))
-        if metadata['id'] != mod_id:
-            raise SystemExit(f'Unexpected integration mod ID in {source}: {metadata["id"]}')
-        if mod_id == 'vpp_mod_suite':
-            SUITE_VERSION = metadata['version']
-            # The suite bundles its own Tool Pouch; the Tool Pouch fixture checks that exact version.
-            with zipfile.ZipFile(source) as archive:
-                nested = [name for name in archive.namelist() if name.startswith('META-INF/jars/toolpouch-fabric-')]
-                if len(nested) != 1:
-                    raise SystemExit(f'Expected one nested Tool Pouch in {source}; found {len(nested)}')
-                with zipfile.ZipFile(io.BytesIO(archive.read(nested[0]))) as toolpouch:
-                    SUITE_TOOLPOUCH_VERSION = json.loads(toolpouch.read('fabric.mod.json'))['version']
-        else:
-            BRBR_VERSION = metadata['version']
-        shutil.copy2(source, MODS / source.name)
-if POLYMER:
-    # The suite workspace keeps the Polymer build its installation pack ships.
-    source = Path(os.environ.get('HOTKEY_WHEEL_POLYMER_JAR', str(WORKSPACE / 'Minecraft/thenathe-mod-suite/libs/installation' / f'polymer-bundled-{POLYMER_VERSION}.jar')))
+            source.parent.mkdir(exist_ok=True)
+            with urllib.request.urlopen(record['url'], timeout=60) as response:
+                data = response.read()
+            if hashlib.sha512(data).hexdigest() != record['sha512']:
+                raise SystemExit(f'The download of {name} {record["version"]} does not match its published SHA-512')
+            source.write_bytes(data)
     if not source.is_file():
-        raise SystemExit(f'Missing pinned Polymer artifact: {source}')
-    with zipfile.ZipFile(source) as archive:
-        metadata = json.loads(archive.read('fabric.mod.json'))
-    if metadata['id'] != 'polymer-bundled':
-        raise SystemExit(f'Unexpected Polymer mod ID: {metadata["id"]}')
-    POLYMER_VERSION = metadata['version']
-    shutil.copy2(source, MODS / source.name)
-if TOOLPOUCH:
-    source = Path(os.environ.get('HOTKEY_WHEEL_TOOLPOUCH_JAR', str(WORKSPACE / 'Builds/Minecraft/Tool Pouch/Main Plugin' / TOOLPOUCH_VERSION / f'toolpouch-fabric-{TOOLPOUCH_VERSION}.jar')))
-    if not source.is_file():
-        raise SystemExit(f'Missing pinned Tool Pouch artifact: {source}')
-    # Tool Pouch publishes Fabric and NeoForge files under the same version number.
-    with zipfile.ZipFile(source) as archive:
-        if 'fabric.mod.json' not in archive.namelist():
-            raise SystemExit(f'Expected the Fabric Tool Pouch JAR: {source}')
-        metadata = json.loads(archive.read('fabric.mod.json'))
-    if metadata['id'] != 'toolpouch':
-        raise SystemExit(f'Unexpected Tool Pouch mod ID: {metadata["id"]}')
-    TOOLPOUCH_VERSION = metadata['version']
-    shutil.copy2(source, MODS / source.name)
+        raise SystemExit(f'Missing {name} {record["version"]}: {source}')
+    if hashlib.sha512(source.read_bytes()).hexdigest() != record['sha512']:
+        raise SystemExit(f'{source} is not the published {name} {record["version"]}')
+    shutil.copy2(source, MODS / record['file'])
+    return MODS / record['file']
+
+
+shutil.copy2(cached('net.fabricmc.fabric-api', 'fabric-api', FABRIC_API), MODS / f'fabric-api-{FABRIC_API}.jar')
+if INTEGRATED or SORTED:
+    upstream('sorted', ROOT / 'deps' / UPSTREAM['sorted']['file'])
 VPF_VERSION = None
 if VPF_CLIENT:
     releases = WORKSPACE / 'Builds/Minecraft/Vanilla+ Features/Main Plugin'
-    newest = max(releases.iterdir(), key=lambda folder: [int(part) for part in folder.name.split('+')[0].split('.')])
+    newest = max((folder for folder in releases.iterdir() if folder.name.endswith('+' + MINECRAFT)),
+                 key=lambda folder: [int(part) for part in folder.name.split('+')[0].split('.')])
     source = Path(os.environ.get('HOTKEY_WHEEL_VPF_JAR', str(newest / f'vanilla-plus-features-{newest.name}.jar')))
     with zipfile.ZipFile(source) as archive:
         metadata = json.loads(archive.read('fabric.mod.json'))
@@ -133,26 +97,12 @@ if VPF_CLIENT:
     VPF_VERSION = metadata['version']
     shutil.copy2(source, MODS / source.name)
 if INTEGRATED:
-    current = BUILDPRINT_VERSION == CURRENT_BUILDPRINT
-    buildprint = WORKSPACE / 'Builds/Minecraft/Buildprint/Main Plugin' / BUILDPRINT_VERSION / f'buildprint-fabric-{BUILDPRINT_VERSION}.jar'
-    blocktone = WORKSPACE / 'Builds/Minecraft/Buildprint/Feature Addon - Blocktone Toning' / BLOCKTONE_VERSION / f'buildprint-toning-{BLOCKTONE_VERSION}.jar'
-    if current:
-        buildprint = Path(os.environ.get('HOTKEY_WHEEL_BUILDPRINT_JAR', str(buildprint)))
-        blocktone = Path(os.environ.get('HOTKEY_WHEEL_BLOCKTONE_JAR', str(blocktone)))
-    for source in [buildprint, blocktone] if BLOCKTONE else [buildprint]:
-        if not source.is_file():
-            raise SystemExit(f'Missing pinned integration artifact: {source}')
-        with zipfile.ZipFile(source) as archive:
-            metadata = json.loads(archive.read('fabric.mod.json'))
-        if source == blocktone:
-            if metadata['id'] != 'buildprint_toning':
-                raise SystemExit(f'Unexpected Blocktone mod ID: {metadata["id"]}')
-            BLOCKTONE_VERSION = metadata['version']
-        else:
-            if metadata['id'] != 'buildprint':
-                raise SystemExit(f'Unexpected Buildprint mod ID: {metadata["id"]}')
-            BUILDPRINT_VERSION = metadata['version']
-        shutil.copy2(source, MODS / source.name)
+    buildprint = upstream('buildprint', cached('maven.modrinth', 'buildprint', UPSTREAM['buildprint']['modrinth_version_id']))
+    with zipfile.ZipFile(buildprint) as archive:
+        metadata = json.loads(archive.read('fabric.mod.json'))
+    if metadata['id'] != 'buildprint':
+        raise SystemExit(f'Unexpected Buildprint mod ID: {metadata["id"]}')
+    BUILDPRINT_VERSION = metadata['version']
 version = next(line.split('=', 1)[1].strip() for line in (ROOT.parent / 'gradle.properties').read_text().splitlines()
                if line.startswith('mod_version='))
 addon = Path(os.environ.get('HOTKEY_WHEEL_JAR', str(ROOT.parent / 'build/libs' / f'hotkey-wheel-{version}.jar')))
@@ -162,16 +112,15 @@ if wheel_metadata['id'] != 'hotkey_wheel':
     raise SystemExit('Focused wheel override must be a Hotkey Wheel JAR')
 shutil.copy2(addon, MODS / addon.name)
 # The client gametest module is published separately; use the build that matches the profile's Fabric API.
-fabric_api = next(MODS.glob('fabric-api-*.jar')).name.removeprefix('fabric-api-').removesuffix('.jar')
-fabric_pom = next((CACHE / 'net.fabricmc.fabric-api/fabric-api' / fabric_api).glob('*/*.pom'), None)
+fabric_pom = next((CACHE / 'net.fabricmc.fabric-api/fabric-api' / FABRIC_API).glob('*/*.pom'), None)
 if fabric_pom is None:
-    raise SystemExit(f'Resolve Fabric API {fabric_api} with Gradle before running QA')
+    raise SystemExit(f'Resolve Fabric API {FABRIC_API} with Gradle before running QA')
 pom = fabric_pom.read_text()
 gametest_version = pom.split('<artifactId>fabric-client-gametest-api-v1</artifactId>', 1)[1].split('<version>', 1)[1].split('</version>', 1)[0]
 gametest = next((CACHE / 'net.fabricmc.fabric-api/fabric-client-gametest-api-v1' / gametest_version).glob('*/*.jar'))
 shutil.copy2(gametest, MODS / gametest.name)
-info = json.loads((META / 'versions/26.3-0.19.5/26.3-0.19.5.json').read_text())
-classpath = [META / 'versions/26.3/26.3.jar']
+info = json.loads((META / f'versions/{MINECRAFT}-{LOADER}/{MINECRAFT}-{LOADER}.json').read_text())
+classpath = [META / f'versions/{MINECRAFT}/{MINECRAFT}.jar']
 for library in info['libraries']:
     path = library.get('downloads', {}).get('artifact', {}).get('path')
     if path:
@@ -211,19 +160,10 @@ if compiler is None or not compiler.is_file():
     raise SystemExit('Set HOTKEY_WHEEL_JDK to a complete Java 25 JDK.')
 test_names = ['WheelClientTest', 'KeyManagementTest']
 if INTEGRATED:
-    test_names.append('BuildprintMenuTest')
-    if BUILDPRINT_VERSION == CURRENT_BUILDPRINT:
-        test_names.append('SideMouseEditorTest')
-        # Joins a dedicated server started in the same JVM, so it runs once, in the integrated profile.
-        if not SUITE and not TOOLPOUCH:
-            test_names.append('ServerCameraChoiceTest')
-if SUITE:
-    test_names += ['ToolPouchClientTest', 'BrbrIntegrationTest']
-if TOOLPOUCH:
-    test_names.append('ToolPouchClientTest')
-# Slot toggles arrived in Tool Pouch 1.2.0; the fixture compiles against its classes.
-if TOOLPOUCH or SUITE and not SUITE_TOOLPOUCH_VERSION.startswith('1.1.'):
-    test_names.append('ToolPouchToggleTest')
+    test_names += ['BuildprintMenuTest', 'SideMouseEditorTest']
+    # Joins a dedicated server started in the same JVM, which needs more than the light lane's heap.
+    if not LIGHT:
+        test_names.append('ServerCameraChoiceTest')
 # Every profile moves slots and opens mod settings; without Mod Menu the latter checks the unavailable slot.
 test_names += ['MoveSlotTest', 'ModSettingsTest', 'IconPickerTest', 'ControlFolderTest', 'EditorLayoutTest', 'LayoutScaleTest',
                'LookTest', 'ElytraFlightTest']
@@ -267,8 +207,10 @@ with zipfile.ZipFile(MODS / 'hotkey-wheel-qa.jar', 'w', zipfile.ZIP_DEFLATED) as
         'depends': {'fabric-client-gametest-api-v1': '*', 'hotkey_wheel': '*'}}))
     for source in classes.rglob('*.class'):
         archive.write(source, source.relative_to(classes))
+# 5 is the lowest simulation distance the client accepts; it rejects 4 and falls back to its default of 12.
 (GAME / 'options.txt').write_text('onboardAccessibility:false\nrenderDistance:2\nsimulationDistance:5\n'
-                                  'guiScale:2\ntutorialStep:none\nmaxFps:60\npauseOnLostFocus:false\nfullscreen:false\n')
+                                  'guiScale:2\ntutorialStep:none\nmaxFps:60\npauseOnLostFocus:false\nfullscreen:false\n'
+                                  f'preferredGraphicsBackend:"{GRAPHICS_API}"\n')
 if RESTART:
     saved = Path(RESTART_FROM) / 'restart'
     if not (saved / 'hotkey-wheel.json').is_file():
@@ -333,30 +275,58 @@ for name in ['key-management-results.json', 'buildprint-menu-results.json', 'too
              'restart-results.json', 'layout-scale-results.json', 'container-actions-results.json', 'elytra-results.json',
              'look-results.json']:
     (RUN / name).unlink(missing_ok=True)
-command = [str(compiler.parent / 'java'), '-Xmx3G' if 'ServerCameraChoiceTest' in test_names else '-Xmx2G', '-XX:ActiveProcessorCount=4',
-           '-Djava.library.path=' + str(META / 'natives/26.3-0.19.5/lwjgl/3.4.3-snapshot/x64'),
+
+
+def install_native(path, data):
+    """Writes a native library without touching a copy another client has loaded: rewriting the file in place
+    crashed a client started seconds earlier, so an unchanged file is left alone and a changed one is swapped in
+    under the same name."""
+    if path.exists() and path.read_bytes() == data:
+        return
+    partial = path.with_name(f'{path.name}.{os.getpid()}.part')
+    partial.write_bytes(data)
+    os.replace(partial, path)
+
+
+def extract_natives():
+    """Unpacks the Linux x64 natives listed for this Minecraft version into one folder all runs share."""
+    target = ROOT / f'natives-{MINECRAFT}'
+    target.mkdir(exist_ok=True)
+    version = json.loads((META / f'versions/{MINECRAFT}/{MINECRAFT}.json').read_text())
+    for library in version['libraries']:
+        path = library.get('downloads', {}).get('artifact', {}).get('path', '')
+        if not path.endswith('-natives-linux.jar'):
+            continue
+        with zipfile.ZipFile(META / 'libraries' / path) as archive:
+            for name in archive.namelist():
+                if name.endswith('.so') and not name.startswith('META-INF/') and 'arm' not in name:
+                    install_native(target / Path(name).name, archive.read(name))
+    return target
+
+
+natives = extract_natives()
+heap = '-Xmx3G' if 'ServerCameraChoiceTest' in test_names else '-Xmx2G'
+command = [str(compiler.parent / 'java'), heap, '-XX:ActiveProcessorCount=4',
+           f'-Dorg.lwjgl.librarypath={natives}', f'-Djava.library.path={natives}',
            '-Dfabric.client.gametest', '-Dfabric.client.gametest.timeout=2400',
-           '-Dwheel.qa.root=' + str(RUN), '-Dwheel.qa.suite.version=' + SUITE_VERSION,
-           '-Dwheel.qa.brbr.version=' + BRBR_VERSION, '-Dwheel.qa.blocktone=' + str(BLOCKTONE).lower(),
+           '-Dwheel.qa.root=' + str(RUN), '-Dwheel.qa.blocktone=false',
            '-Dwheel.qa.upgrade=' + (UPGRADE_DIR or ''),
            '-Dwheel.qa.server=' + (os.environ.get('HOTKEY_WHEEL_QA_SERVER', '') if VPF else ''),
            '-Dwheel.qa.plain_server=' + (os.environ.get('HOTKEY_WHEEL_QA_PLAIN_SERVER', '') if VPF else ''),
            # The Vanilla+ Features release the fixtures talk to: the dedicated server's, or this client's in singleplayer.
            '-Dwheel.qa.vanilla_plus.version=' + (os.environ.get('HOTKEY_WHEEL_QA_SERVER_VPF_VERSION', '') or VPF_VERSION or '' if VPF else ''),
-           '-Dwheel.qa.toolpouch.version=' + (TOOLPOUCH_VERSION.split('+')[0] if TOOLPOUCH else SUITE_TOOLPOUCH_VERSION or ''),
            '-Dfabric.log.disableAnsi=true',
-           '-cp', os.pathsep.join(map(str, classpath)), 'net.fabricmc.loader.impl.launch.knot.KnotClient',
-           '--gameDir', str(GAME), '--version', '26.3', '--username', 'WheelQA', '--accessToken', '0',
-           '--assetsDir', str(META / 'assets'), '--assetIndex', '34', '--width', '1280', '--height', '800']
+           '-cp', os.pathsep.join(map(str, dict.fromkeys(classpath))), 'net.fabricmc.loader.impl.launch.knot.KnotClient',
+           '--gameDir', str(GAME), '--version', MINECRAFT, '--username', 'WheelQA', '--accessToken', '0',
+           '--assetsDir', str(META / 'assets'), '--assetIndex', info['assetIndex']['id'],
+           '--width', str(WIDTH), '--height', str(HEIGHT)]
 if os.environ.get('HOTKEY_WHEEL_QA_EXPORT') == 'true':
     command.insert(1, '-Dmixin.debug.export=true')
 (RUN / 'provenance.json').write_text(json.dumps({
-    'minecraft': '26.3', 'loader': '0.19.5', 'integrated': INTEGRATED, 'suite': SUITE, 'polymer': POLYMER,
-    'toolpouch_standalone': TOOLPOUCH_VERSION if TOOLPOUCH else None, 'suite_toolpouch': SUITE_TOOLPOUCH_VERSION,
-    'buildprint': BUILDPRINT_VERSION if INTEGRATED else None, 'blocktone': BLOCKTONE_VERSION if BLOCKTONE else None,
-    'suite_version': SUITE_VERSION if SUITE else None, 'brbr': BRBR_VERSION if SUITE else None,
-    'polymer_version': POLYMER_VERSION if POLYMER else None,
-    'vanilla_plus_features_client': VPF_VERSION, 'sorted_alone': SORTED and not INTEGRATED,
+    'minecraft': MINECRAFT, 'loader': LOADER, 'fabric_api': FABRIC_API, 'graphics_api': GRAPHICS_API,
+    'window': SIZE, 'light_lane': LIGHT, 'integrated': INTEGRATED,
+    'buildprint': BUILDPRINT_VERSION if INTEGRATED else None,
+    'vanilla_plus_features_client': VPF_VERSION, 'sorted': INTEGRATED or SORTED,
     'servers': {'vanilla_plus_features': os.environ.get('HOTKEY_WHEEL_QA_SERVER'),
                 'plain': os.environ.get('HOTKEY_WHEEL_QA_PLAIN_SERVER'),
                 'vanilla_plus_features_version': os.environ.get('HOTKEY_WHEEL_QA_SERVER_VPF_VERSION')} if VPF else None,
@@ -395,7 +365,7 @@ def start_xvfb():
 
 
 def client_environment(number):
-    """X11 on the private Xvfb only. Minecraft 26.3 opens its window through SDL3, which prefers Wayland whenever
+    """X11 on the private Xvfb only. Minecraft 26.4 opens its window through SDL3, which prefers Wayland whenever
     the desktop's variables are present, so those are removed rather than overridden."""
     environment = {key: value for key, value in os.environ.items()
                    if key not in ('WAYLAND_DISPLAY', 'WAYLAND_SOCKET', 'EGL_PLATFORM', 'QT_QPA_PLATFORM', 'GDK_BACKEND',
@@ -407,6 +377,8 @@ def client_environment(number):
     environment['SDL_VIDEODRIVER'] = 'x11'
     # SDL's GLX path cannot load Xvfb's Mesa GL; EGL works on Xvfb and on hardware displays.
     environment['SDL_VIDEO_FORCE_EGL'] = '1'
+    # Xvfb has no DRI3, so Vulkan on the real GPU presents its frames through Mesa's software path instead.
+    environment['MESA_VK_WSI_DEBUG'] = 'sw'
     # A private, empty runtime folder, so nothing can find the desktop compositor's socket in the user's one.
     runtime = RUN / 'xdg-runtime'
     if runtime.exists():
@@ -477,7 +449,17 @@ if os.environ.get('HOTKEY_WHEEL_QA_EXPORT') == 'true':
         'onButton_callbacks': handler_order(exported / 'MouseHandler.class', 'onButton'),
         'keyPress_callbacks': handler_order(exported / 'KeyboardHandler.class', 'keyPress'),
     }, indent=2))
-print((RUN / 'console.log').read_text()[-5000:])
+console = (RUN / 'console.log').read_text()
+print(console[-5000:])
+# What the game itself says it drew with; a run asked for Vulkan that fell back to OpenGL is not a Vulkan run.
+backend = next((line.split('Using graphics backend ', 1)[1].split(',', 1)[0] for line in console.splitlines()
+                if 'Using graphics backend ' in line), None)
+device = next((line.split('Using graphics device: ', 1)[1] for line in console.splitlines()
+               if 'Using graphics device: ' in line), None)
+(RUN / 'graphics.json').write_text(json.dumps({'requested': GRAPHICS_API, 'backend': backend, 'device': device}, indent=2))
+print('Graphics backend:', backend, 'on', device)
+if backend is None or backend.lower() != GRAPHICS_API.lower():
+    raise SystemExit(f'Asked for {GRAPHICS_API}, but the game drew with {backend}')
 report_names = {'WheelClientTest': 'results.json', 'KeyManagementTest': 'key-management-results.json',
                 'BuildprintMenuTest': 'buildprint-menu-results.json', 'ToolPouchClientTest': 'toolpouch-results.json',
                 'BrbrIntegrationTest': 'brbr-integration-results.json', 'SideMouseEditorTest': 'side-mouse-editor-results.json',

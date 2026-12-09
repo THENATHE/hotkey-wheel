@@ -151,7 +151,7 @@ public final class RestartTest implements FabricClientGameTest {
                     check(client.gui.screen().children().stream().anyMatch(child -> child instanceof Button button
                                     && button.getMessage().getString().equals("Look: Minecraft")),
                             "After a restart the editor opens in the Minecraft look");
-                    button(client.gui.screen(), "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                    button(client.gui.screen(), "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
                     check(client.gui.screen() == null && Files.readString(WheelConfig.path()).equals(expected),
                             "After a restart Save writes the same settings again");
                 });

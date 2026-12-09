@@ -65,6 +65,6 @@ public final class VanillaControlActions {
     }
 
     private static KeyEvent currentModifiers() {
-        return new KeyEvent(0, 0, SDLKeyboard.SDL_GetModState());
+        return new KeyEvent(0, 0, SDLKeyboard.SDL_GetModState(), false);
     }
 }

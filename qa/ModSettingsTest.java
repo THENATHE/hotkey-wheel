@@ -158,7 +158,7 @@ public final class ModSettingsTest implements FabricClientGameTest {
         Button result = picker.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
                 .filter(button -> button.getMessage().getString().startsWith("Hotkey Wheel settings · no key needed"))
                 .findFirst().orElseThrow(() -> new AssertionError("The control picker lacks Hotkey Wheel's settings"));
-        result.onPress(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        result.onPress(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
         check(own.equals(chosen[0]), "Choosing a mod's settings saves the namespaced control " + own);
         client.gui.setScreen(null);
     }

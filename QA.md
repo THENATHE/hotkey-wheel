@@ -1,4 +1,55 @@
-# Hotkey Wheel 1.3.0+26.3 verification
+# Hotkey Wheel 1.4.0+26.4 verification
+
+**Status: smoke-tested in a game on Minecraft 26.4.** The release JAR passes on its own, with Buildprint 0.2.0+26.4 and Sorted 0.2.0+26.4, against a dedicated server running Vanilla+ Features 1.3.0+26.4 with and without Vanilla+ Features on the client, and against a server without it. Settings written on 26.3 by 1.0.11, 1.1.1, 1.2.1 and the released 1.3.0 JAR, and a real launcher profile last saved by 1.2.1, load and save back byte for byte. The Vanilla++ and Blocktone checks were dropped on 2026-12-08, and the light test lane was used, so this is not the full matrix of 1.3.0. The 1.3.0 record below is kept for reference.
+
+Release JAR: `hotkey-wheel-1.4.0+26.4.jar`, SHA-256 `39345ad5b1aa4f40708e011bb38311f69e8e5b1900b5470402756e0936f40092`. Built on branch `mc-26.4`, which starts from 1.3.0's commit `e01edb3`, with Microsoft OpenJDK 25, Fabric Loom 1.19.7 and Gradle 9.8.0. Hotkey Wheel has no unit tests; `gradlew build` compiles with no Java warnings.
+
+## What changed for 26.4
+
+- screens draw through 26.4's render-state methods, which no longer pass the pointer or partial tick; they are read from the graphics object
+- `GuiPipeline.TEXTURED` replaces `RenderPipelines.GUI_TEXTURED`; widget visibility goes through `isVisible()` and `setVisible()`; `KeyEvent` takes the repeat flag
+- mod icons are uploaded with `TextureResources.from2dImage` and handed to the texture manager through `ExternalTextureProvider`; since the manager does not free textures it was handed ready-made, Hotkey Wheel closes each upload when it releases the icon
+- Fabric API's modules are recognised by their `fabric-api:module-lifecycle` value, so the Mod Protocol API module that 0.167 added, which has an icon of its own, is not listed beside Fabric API
+- the Key Binds row mixins follow 26.4's row signature; every other mixin target was checked against the 26.4 sources and is unchanged
+
+## How the clients ran
+
+`qa/run.py` and `qa/test_server.py` were ported to 26.4 (Fabric Loader 0.20.1, Fabric API 0.169.2+26.4 and its client gametest module 6.0.24 from the Gradle cache). Every client ran on Vulkan, 26.4's default: the run sets `preferredGraphicsBackend:"vulkan"` and Mesa's software window system (`MESA_VK_WSI_DEBUG=sw`), because Xvfb has no DRI3 and the game would otherwise fall back to OpenGL. Each run's `graphics.json` records the backend and device the game logged (Vulkan on the machine's RADV GPU), and the run fails if the backend is not the one asked for. Each client ran on its own Xvfb with the X11-only environment described in the 1.3.0 record below; every run's `display-check.json` has an empty list of desktop entries.
+
+The LWJGL native libraries are unpacked once into `qa/natives-26.4/`. A file whose bytes are already there is left alone, and a changed one is written to a temporary name and moved into place, so clients starting at the same time never read a half-written library.
+
+The low power lane was used for the smoke runs (`client_slot.sh --light`, 2 GB heap, an 854×480 window, render distance 2). 26.4 no longer accepts a simulation distance under 5, so the runs write 5. The full minimal and integrated profiles ran in the ordinary lane at 1280×800, still with a 2 GB heap. The fixtures resize the window themselves where they need a size, such as 854×480, 1280×1000 and 1920×1080.
+
+Dedicated servers ran from `qa/test_server.py` with Fabric API 0.169.2+26.4: one with Vanilla+ Features 1.3.0+26.4 (`38ece74f…0ffe`), the JAR filed in `Builds/`, and one without it. A 26.4 server refuses console commands until it has finished starting, so the script now waits for its "Done" line before passing any on.
+
+## Results, 2026-12-09
+
+Base inputs: Minecraft 26.4, Java 25, Fabric Loader 0.20.1, Fabric API 0.169.2+26.4 (`ead38b19…8f14`). Buildprint 0.2.0+26.4 `ee58d8cb…36b6` and Sorted 0.2.0+26.4 `4a5ad6a4…4ee6`, both from Modrinth and checked against the SHA-512 in `qa/upstream-inputs.json`. Each run's `provenance.json` lists every mod hash.
+
+| Profile | Inputs beyond the base set | Reports | Checks |
+| --- | --- | --- | --- |
+| minimal, 1280×800 | none | wheel 151, key management 88, moving slots 24, mod settings 7, icons 94, control folders 24, editor layout 61, layout 104, look 1,588, elytra 17, upgrade 51, folders 122 | 2,331 passed |
+| integrated, 1280×800 | Buildprint 0.2.0+26.4, Sorted 0.2.0+26.4 | wheel 152, key management 88, Buildprint 199, Mouse 4 67, dedicated-server camera question 48, moving slots 24, mod settings 8, icons 94, control folders 56, editor layout 61, layout 104, look 1,600, elytra 17, folders 136 | 2,654 passed |
+| wheel, light lane | none | wheel 152 | 152 passed |
+| Vanilla+ Features 1.3.0+26.4 server, Hotkey Wheel alone, light lane | none | containers 168, elytra 23 | 191 passed |
+| Vanilla+ Features 1.3.0+26.4 server, both mods on the client, light lane | Vanilla+ Features 1.3.0+26.4 | containers 169, elytra 23 | 192 passed |
+| server without Vanilla+ Features, Hotkey Wheel alone, light lane | none | containers 20 | 20 passed |
+
+Total: 5,540 passing checks. The light-lane wheel run has one more check than the minimal one: the two small-window editor pictures and their check were added to `WheelClientTest` after the minimal and integrated runs, so those two ran the fixture without them. Each run's `executed-source/` holds the fixtures exactly as it ran them.
+
+**The wheel** (`WheelClientTest`): every wheel is opened with its key, pointed at and released as a player does, in Hold and Toggle; slots fire vanilla controls (inventory, a real screenshot, perspective, crouch held and tapped), the cycle key moves between wheels, Escape and the centre cancel, and pointing outside picks the wheel's Outside setting. In the light lane the wheel was also opened and used in an 854×480 window, and the editor's wheel page and General page were pictured there (`wheel-editor-small-window`, `editor-general-small-window`). Both fit: every control, the Description box and the footer are inside the window. At 1280×800 the House dark and light editors, the Minecraft look and the icon picker were checked by eye, and the 1920×1080 GUI scale 4 hints. At GUI scale 3 in 1280×800 a long Description is cut off at the bottom of its box; 1.3.0's picture shows the same.
+
+**Buildprint 0.2.0+26.4** (`BuildprintMenuTest`, 199 checks, and `SideMouseEditorTest`, 67): the native Buildprint control registers and its key has no conflicts, including with 26.4's new Friends key; wheel slots open Buildprint's selection editor, its walking camera and its tool picker (a child screen) and the original wheel opener closes each, in Hold and Toggle, after cycling wheels and on Buildprint's reserved keys C and E; a registered editor screen's validation can refuse the close; an editor opened by Buildprint itself or another wheel is never taken over; cancelling Buildprint's Save dialog keeps the selection and the wheel opener still exits afterwards; the wheel fixtures' settings save through the editor. Blocktone was not loaded.
+
+**Upgrade from 26.3** (`UpgradeTest`, 51 checks). `UpgradeSourceTest` was run on Minecraft 26.3 with the released 1.3.0 JAR (`f1dafac8…6dfb`) to write a settings file holding the three shulker box actions, Open ender chest, a folder with the elytra switch and toggled keys. On 26.4 that file and those written by 1.0.11, 1.1.1 and 1.2.1 load unchanged and a Save in the editor writes each back byte for byte. A copy of a real launcher profile's `hotkey-wheel.json`, last written by 1.2.1+26.3 (3 wheels, 35 slots and folders, keys remembered for controls of mods that are not installed), loads all its wheels and slots, keeps every remembered key and saves back byte for byte. The profile file is kept with the release build only, not in the repository.
+
+**Shulker box wheels** (`ContainerActionsTest`): the 1.3.0 fixture unchanged, on a 26.4 dedicated server. The box order, pages, places, » markers, empty messages, ender chest paths and the 1.2.1 settings file's Open shulker box… slot all pass as in 1.3.0, and the pictures in `vpf-alone/` show the wheel with its markers, both chooser pages and an opened box. On the server without Vanilla+ Features every action is unavailable with the reason and opens nothing.
+
+## Not tested
+
+Mod Menu, Controlling, Tool Pouch, BRBR and Polymer have no 26.4 release, so those integrations were not loaded; their code is unchanged apart from Controlling's row mixin, which now follows vanilla's 26.4 row. No restart pass, no singleplayer Vanilla+ Features pass and no Sorted-with-Vanilla+ Features pass were run. OpenGL, Sodium, Windows and macOS were not tried. `qa/package_release.py` still describes the 26.3 matrix and was not used.
+
+# Hotkey Wheel 1.3.0+26.3 verification (previous release)
 
 **Status: release verified in a game.** The exact release JAR passes every profile of the full matrix with the supported versions of all three integrations, Vanilla++ Quality of Life Suite 1.5.3+26.3, Buildprint 0.1.41+26.3 and Blocktone for Buildprint 0.1.41, each followed by a restart. It passes the Vanilla+ Features profile against real dedicated servers running the Vanilla+ Features 1.1.1 candidate, with and without Vanilla+ Features on the client and with Sorted, against a server without it, and in singleplayer, and once more against a server running the released Vanilla+ Features 1.1.0, which still sends each box's contents. No defect was found in the 1.3.0 code. The 1.2.1 record below is kept for reference.
 

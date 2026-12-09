@@ -54,7 +54,7 @@ public final class KeyManagementTest implements FabricClientGameTest {
     }
 
     private static void press(Button button) {
-        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
     }
 
     private void save(WheelConfig configuration, String description) {

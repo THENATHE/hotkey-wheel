@@ -19,7 +19,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.PngInfo;
 import org.slf4j.LoggerFactory;
@@ -35,6 +37,8 @@ public final class ModIcons {
     private static final int MAX_SIDE = 2048;
     private static final long MAX_BYTES = 4L << 20;
     private static final Map<String, Optional<Identifier>> textures = new HashMap<>();
+    // The texture manager does not free textures it was handed ready-made, so each upload is kept to close here.
+    private static final Map<Identifier, TextureResources> uploads = new HashMap<>();
     private static List<Choice> choices;
 
     public record Choice(String modId, String name) {}
@@ -43,15 +47,16 @@ public final class ModIcons {
 
     /**
      * Every installed mod that declares an icon, sorted by name. Built-in entries such as Minecraft and Java are
-     * left out, and so is a mod bundled inside another whose icon is the same picture, like each of Fabric API's
-     * modules. A declared icon that cannot be read is still listed and shows the fallback.
+     * left out, and so is a mod bundled inside another whose icon is the same picture. Fabric API's modules are left
+     * out too, even the few with an icon of their own, so Fabric API is listed once. A declared icon that cannot be
+     * read is still listed and shows the fallback.
      */
     public static List<Choice> choices() {
         if (choices != null) return choices;
         List<Choice> found = new ArrayList<>();
         for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
             if (mod.getMetadata().getType().equals("builtin") || mod.getMetadata().getIconPath(SIZE).isEmpty()) continue;
-            if (sameIconAsContainer(mod)) continue;
+            if (sameIconAsContainer(mod) || fabricApiModule(mod)) continue;
             found.add(new Choice(mod.getMetadata().getId(), mod.getMetadata().getName()));
         }
         found.sort(Comparator.comparing((Choice choice) -> choice.name().toLowerCase(Locale.ROOT)).thenComparing(Choice::modId));
@@ -68,6 +73,11 @@ public final class ModIcons {
             if (own != null && outerIcon != null && Arrays.equals(own, outerIcon)) return true;
         }
         return false;
+    }
+
+    // Every Fabric API module declares how stable it is under this key; 26.4's Mod Protocol API module has its own icon.
+    private static boolean fabricApiModule(ModContainer mod) {
+        return mod.getContainingMod().isPresent() && mod.getMetadata().containsCustomValue("fabric-api:module-lifecycle");
     }
 
     private static byte[] iconBytes(ModContainer mod) {
@@ -92,9 +102,8 @@ public final class ModIcons {
     public static boolean draw(GuiGraphicsExtractor graphics, String modId, int x, int y) {
         Optional<Identifier> id = texture(modId);
         if (id.isEmpty()) return false;
-        var texture = Minecraft.getInstance().getTextureManager().getTexture(id.get());
-        graphics.blit(texture.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR),
-                x, y, x + 16, y + 16, 0, 1, 0, 1);
+        TextureHandle texture = Minecraft.getInstance().getTextureManager().getTexture(id.get());
+        graphics.blit(texture.textureView(), texture.sampler(), x, y, x + 16, y + 16, 0, 1, 0, 1);
         return true;
     }
 
@@ -102,9 +111,15 @@ public final class ModIcons {
     public static void releaseExcept(Collection<String> keptModIds) {
         textures.entrySet().removeIf(loaded -> {
             if (keptModIds.contains(loaded.getKey())) return false;
-            loaded.getValue().ifPresent(Minecraft.getInstance().getTextureManager()::release);
+            loaded.getValue().ifPresent(ModIcons::release);
             return true;
         });
+    }
+
+    private static void release(Identifier id) {
+        Minecraft.getInstance().getTextureManager().release(id);
+        TextureResources upload = uploads.remove(id);
+        if (upload != null) upload.close();
     }
 
     private static Optional<Identifier> load(String modId) {
@@ -120,13 +135,16 @@ public final class ModIcons {
             if (info.width() < 1 || info.height() < 1 || info.width() > MAX_SIDE || info.height() > MAX_SIDE) {
                 throw new IOException("Icon is " + info.width() + "×" + info.height() + "; at most " + MAX_SIDE + " per side is used");
             }
-            NativeImage square;
-            try (NativeImage image = NativeImage.read(data)) {
-                square = fitSquare(image);
-            }
             Identifier id = Identifier.tryBuild("hotkey_wheel", "mod_icon/" + modId);
             if (id == null) id = Identifier.fromNamespaceAndPath("hotkey_wheel", "mod_icon/" + Integer.toHexString(modId.hashCode()));
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Hotkey Wheel icon for " + modId, square));
+            TextureResources upload;
+            // The upload copies the pixels, so both pictures are freed here.
+            try (NativeImage image = NativeImage.read(data); NativeImage square = fitSquare(image)) {
+                upload = TextureResources.from2dImage(() -> "Hotkey Wheel icon for " + modId, square,
+                        RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            }
+            uploads.put(id, upload);
+            Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(upload));
             return Optional.of(id);
         } catch (Exception failure) {
             LoggerFactory.getLogger("hotkey-wheel").debug("No usable icon for {}", modId, failure);

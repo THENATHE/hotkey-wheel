@@ -44,7 +44,7 @@ public final class EditorLayoutTest implements FabricClientGameTest {
     }
 
     private static void press(Button button) {
-        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
     }
 
     private static Button button(Screen screen, String prefix) {
@@ -244,12 +244,12 @@ public final class EditorLayoutTest implements FabricClientGameTest {
         client.gui.setScreen(editor);
         press(button(editor, "General"));
         press(button(editor, "Settings from an open wheel"));
-        editor.keyPressed(new KeyEvent(InputConstants.KEY_TAB, 0, 0));
+        editor.keyPressed(new KeyEvent(InputConstants.KEY_TAB, 0, 0, false));
         press(button(editor, "Save"));
         check(client.gui.screen() == editor && HotkeyWheelClient.SETTINGS_KEY.matches(key(InputConstants.KEY_U)),
                 "The settings key may not share the cycle key");
         press(button(editor, "Settings from an open wheel"));
-        editor.keyPressed(new KeyEvent(InputConstants.KEY_H, 0, 0));
+        editor.keyPressed(new KeyEvent(InputConstants.KEY_H, 0, 0, false));
         press(button(editor, "Save"));
         check(client.gui.screen() == editor && HotkeyWheelClient.SETTINGS_KEY.matches(key(InputConstants.KEY_U)),
                 "The settings key may not share another wheel's opening key");
@@ -259,9 +259,9 @@ public final class EditorLayoutTest implements FabricClientGameTest {
         check(client.gui.screen() == editor && HotkeyWheelClient.SETTINGS_KEY.matches(key(InputConstants.KEY_U)),
                 "Safe mode reserves the primary mouse buttons for the settings key too");
         press(button(editor, "Configure wheels"));
-        editor.keyPressed(new KeyEvent(InputConstants.KEY_Y, 0, 0));
+        editor.keyPressed(new KeyEvent(InputConstants.KEY_Y, 0, 0, false));
         press(button(editor, "Settings from an open wheel"));
-        editor.keyPressed(new KeyEvent(InputConstants.KEY_Y, 0, 0));
+        editor.keyPressed(new KeyEvent(InputConstants.KEY_Y, 0, 0, false));
         press(button(editor, "Save"));
         check(client.gui.screen() != editor && HotkeyWheelClient.SETTINGS_KEY.matches(key(InputConstants.KEY_Y))
                         && HotkeyWheelClient.CONFIGURE_KEY.matches(key(InputConstants.KEY_Y)),
@@ -270,9 +270,9 @@ public final class EditorLayoutTest implements FabricClientGameTest {
         client.gui.setScreen(reset);
         press(button(reset, "General"));
         press(button(reset, "Configure wheels"));
-        reset.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+        reset.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false));
         press(button(reset, "Settings from an open wheel"));
-        reset.keyPressed(new KeyEvent(InputConstants.KEY_U, 0, 0));
+        reset.keyPressed(new KeyEvent(InputConstants.KEY_U, 0, 0, false));
         press(button(reset, "Save"));
         check(HotkeyWheelClient.SETTINGS_KEY.matches(key(InputConstants.KEY_U)) && HotkeyWheelClient.CONFIGURE_KEY.isUnbound(),
                 "The keys go back to their defaults");

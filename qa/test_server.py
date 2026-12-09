@@ -1,10 +1,11 @@
-"""A local Fabric 26.3 dedicated server for the fixtures that need a real, separate server.
+"""A local Fabric 26.4 dedicated server for the fixtures that need a real, separate server.
 
 Usage: test_server.py <run folder> <port> [mod.jar ...]
 
-The server gets Fabric API 0.165.2 from the QA profile plus the mods named, a fresh flat world, and makes the
+The server gets Fabric API 0.169.2 from the Gradle cache plus the mods named, a fresh flat world, and makes the
 fixtures' offline player WheelQA an operator, so a fixture can set itself up with commands. It runs in the
-foreground until it stops; write a console command to <run folder>/console-command.txt, or send SIGTERM.
+foreground until it stops; write a console command to <run folder>/console-command.txt, or send SIGTERM. A 26.4
+server refuses console commands until it has started, so a command waits for the server's Done line.
 The server has no window and opens no display.
 """
 from pathlib import Path
@@ -24,7 +25,6 @@ if len(sys.argv) < 3:
 RUN = Path(sys.argv[1]).resolve()
 PORT = int(sys.argv[2])
 EXTRA_MODS = [Path(argument).resolve() for argument in sys.argv[3:]]
-PROFILE = Path(os.environ.get('HOTKEY_WHEEL_PROFILE', str(Path.home() / '.local/share/ModrinthApp/profiles/Vanilla Fast')))
 CACHE = Path.home() / '.gradle/caches'
 MODULES = CACHE / 'modules-2/files-2.1'
 JAVA = Path(os.environ.get('HOTKEY_WHEEL_JDK', '/usr/lib/jvm/java-25-openjdk')) / 'bin/java'
@@ -47,7 +47,7 @@ if RUN.exists():
 (RUN / 'mods').mkdir(parents=True)
 (RUN / 'libraries').mkdir()
 
-loader = artifact('net.fabricmc', 'fabric-loader', '0.19.5')
+loader = artifact('net.fabricmc', 'fabric-loader', '0.20.1')
 classpath = [loader]
 with zipfile.ZipFile(loader) as archive:
     installer = json.loads(archive.read('fabric-installer.json'))
@@ -57,7 +57,7 @@ for library in installer['libraries']['common'] + installer['libraries']['server
         raise SystemExit(f'Checksum mismatch for {path}')
     classpath.append(path)
 # The server bundle carries the server and its libraries; unpack them as the vanilla launcher does.
-with zipfile.ZipFile(CACHE / 'fabric-loom/26.3/minecraft-server.jar') as archive:
+with zipfile.ZipFile(CACHE / 'fabric-loom/26.4/minecraft-server.jar') as archive:
     for kind in ['libraries', 'versions']:
         for line in archive.read(f'META-INF/{kind}.list').decode().splitlines():
             digest, _, path = line.split('\t')
@@ -68,10 +68,8 @@ with zipfile.ZipFile(CACHE / 'fabric-loom/26.3/minecraft-server.jar') as archive
             target.write_bytes(data)
             classpath.append(target)
 
-fabric_api = list((PROFILE / 'mods').glob('fabric-api-*.jar'))
-if len(fabric_api) != 1:
-    raise SystemExit('Expected one Fabric API in the QA profile')
-for source in fabric_api + EXTRA_MODS:
+fabric_api = artifact('net.fabricmc.fabric-api', 'fabric-api', os.environ.get('HOTKEY_WHEEL_FABRIC_API_VERSION', '0.169.2+26.4'))
+for source in [fabric_api] + EXTRA_MODS:
     with zipfile.ZipFile(source) as archive:
         if json.loads(archive.read('fabric.mod.json')).get('environment') == 'client':
             raise SystemExit(f'{source.name} is a client-only mod')
@@ -105,9 +103,11 @@ with (RUN / 'console.log').open('w') as log:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
+        started = False
         while process.poll() is None:
             request = RUN / 'console-command.txt'
-            if request.exists():
+            started = started or 'Done (' in (RUN / 'console.log').read_text(errors='replace')
+            if started and request.exists():
                 text = request.read_text()
                 request.unlink()
                 process.stdin.write(text.rstrip('\n') + '\n')

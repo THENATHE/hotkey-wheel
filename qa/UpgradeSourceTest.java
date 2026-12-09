@@ -12,7 +12,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * Run with an earlier release's JAR: has that release write a settings file of its own, for UpgradeTest to load in
- * this one. Uses only API that 1.0.11, 1.1.1 and 1.2.1 all have.
+ * this one. Uses only API that 1.0.11, 1.1.1, 1.2.1 and 1.3.0 all have.
  */
 public final class UpgradeSourceTest implements FabricClientGameTest {
     // Every 1.0.11 setting: two wheels, Toggle and Select by direction, a label, Hold, a pouch slot toggle,
@@ -94,10 +94,41 @@ public final class UpgradeSourceTest implements FabricClientGameTest {
             }
             """;
 
+    // 1.3.0, the last release for Minecraft 26.3: the three shulker box wheels, a House look in dark blue, a folder
+    // with the elytra switch, and a second wheel opened by toggling.
+    static final String RELEASE_1_3_0 = """
+            {
+              "wheelCount": 2,
+              "safeMode": false,
+              "toolPouchWheel": false,
+              "replaceToolPouchContextualKey": true,
+              "closeBuildprintWithWheelKey": true,
+              "managedBindings": {"key.togglePerspective": "key.keyboard.f5"},
+              "accent": "purple",
+              "wheels": [
+                {"name": "Boxes", "toggleOpen": false, "selectOutside": true, "entries": [
+                  {"control": "hotkey_wheel:action/open_shulker_box", "icon": "minecraft:shulker_box", "label": "", "holdAction": false, "unbindKey": false},
+                  {"control": "hotkey_wheel:action/open_shulker_box/inventory", "icon": "minecraft:purple_shulker_box", "label": "Mine", "holdAction": false, "unbindKey": false},
+                  {"control": "hotkey_wheel:action/open_shulker_box/ender_chest", "icon": "minecraft:ender_chest", "label": "", "holdAction": false, "unbindKey": false},
+                  {"control": "hotkey_wheel:action/open_ender_chest", "icon": "minecraft:ender_eye", "label": "", "holdAction": false, "unbindKey": false},
+                  {"control": "", "icon": "hotkey_wheel:icon/arrow_up", "label": "Travel", "holdAction": false, "unbindKey": false, "entries": [
+                    {"control": "hotkey_wheel:action/elytra_flight", "icon": "minecraft:elytra", "label": "", "holdAction": false, "unbindKey": false},
+                    {"control": "key.togglePerspective", "icon": "minecraft:spyglass", "label": "Camera", "holdAction": false, "unbindKey": true}
+                  ]}
+                ]},
+                {"name": "Second", "toggleOpen": true, "selectOutside": false, "entries": [
+                  {"control": "key.inventory", "icon": "minecraft:chest", "label": "", "holdAction": true, "unbindKey": false}
+                ]},
+                {"name": "Wheel 3", "toggleOpen": false, "selectOutside": false, "entries": []}
+              ]
+            }
+            """;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         String version = FabricLoader.getInstance().getModContainer("hotkey_wheel").orElseThrow().getMetadata().getVersion().getFriendlyString();
-        String fixture = version.startsWith("1.0.") ? RELEASE_1_0_11 : version.startsWith("1.1.") ? RELEASE_1_1_1 : RELEASE_1_2_1;
+        String fixture = version.startsWith("1.0.") ? RELEASE_1_0_11 : version.startsWith("1.1.") ? RELEASE_1_1_1
+                : version.startsWith("1.2.") ? RELEASE_1_2_1 : RELEASE_1_3_0;
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("wheel_version", version);
         try {

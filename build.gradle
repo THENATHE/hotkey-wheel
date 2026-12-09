@@ -1,4 +1,4 @@
-plugins { id 'net.fabricmc.fabric-loom' version '1.17.20' }
+plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
 
 version = project.mod_version
 group = 'com.thenathe'
@@ -13,9 +13,9 @@ repositories {
     }
 }
 dependencies {
-    minecraft 'com.mojang:minecraft:26.3'
-    implementation 'net.fabricmc:fabric-loader:0.19.5'
-    implementation 'net.fabricmc.fabric-api:fabric-api:0.165.2+26.3'
+    minecraft 'com.mojang:minecraft:26.4'
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+    implementation 'net.fabricmc.fabric-api:fabric-api:0.169.2+26.4'
     if (project.hasProperty('modMenuJar')) {
         compileOnly files(project.property('modMenuJar'))
     } else {
@@ -25,7 +25,7 @@ dependencies {
         compileOnly files(project.property('buildprintJar'))
     } else {
         // Modrinth version IDs pin the Fabric files; shared version numbers can resolve to NeoForge builds.
-        compileOnly 'maven.modrinth:buildprint:MOGfNH4Y' // 0.1.38+26.3
+        compileOnly 'maven.modrinth:buildprint:qS0ixgkx' // 0.2.0+26.4
     }
     if (project.hasProperty('toolPouchJar')) {
         compileOnly files(project.property('toolPouchJar'))

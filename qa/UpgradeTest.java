@@ -29,8 +29,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 
 /**
- * Settings files written by the 1.0.11, 1.1.1 and 1.2.1 releases themselves (UpgradeSourceTest, run with those
- * JARs) load in this release, survive the new editor's Save byte for byte, and take the new icons and settings.
+ * Settings files written by the 1.0.11, 1.1.1, 1.2.1 and 1.3.0 releases themselves (UpgradeSourceTest, run with
+ * those JARs) load in this release, survive the new editor's Save byte for byte, and take the new icons and settings.
+ * A {@code profile-*.json} in the same folder is a settings file from a real player's profile; it must load and save
+ * back unchanged even though many of its controls belong to mods this test client does not have.
  */
 public final class UpgradeTest implements FabricClientGameTest {
     private final List<String> checks = new ArrayList<>();
@@ -56,7 +58,7 @@ public final class UpgradeTest implements FabricClientGameTest {
     }
 
     private static void press(Button button) {
-        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
     }
 
     @Override
@@ -69,12 +71,18 @@ public final class UpgradeTest implements FabricClientGameTest {
             try (Stream<Path> listing = Files.list(sources)) {
                 files = listing.filter(path -> path.getFileName().toString().startsWith("settings-")).sorted().toList();
             }
+            List<Path> profiles;
+            try (Stream<Path> listing = Files.list(sources)) {
+                profiles = listing.filter(path -> path.getFileName().toString().startsWith("profile-")).sorted().toList();
+            }
             report.put("files", files.stream().map(path -> path.getFileName().toString()).toList());
-            check(files.size() == 3, "Settings written by 1.0.11, 1.1.1 and 1.2.1 are all present: " + files);
+            report.put("profiles", profiles.stream().map(path -> path.getFileName().toString()).toList());
+            check(files.size() == 4, "Settings written by 1.0.11, 1.1.1, 1.2.1 and 1.3.0 are all present: " + files);
             context.runOnClient(client -> {
                 original[0] = WheelConfig.get().copy();
                 client.options.guiScale().set(2);
                 for (Path file : files) upgrade(client, file);
+                for (Path file : profiles) upgradeProfile(client, file);
             });
             report.put("passed", true);
         } catch (Throwable failure) {
@@ -134,6 +142,25 @@ public final class UpgradeTest implements FabricClientGameTest {
             check(HotkeyWheelClient.findControl(WheelActions.OPEN_SHULKER_BOX) == null && WheelActions.handles(WheelActions.OPEN_SHULKER_BOX)
                             && WheelActions.opensWheel(WheelActions.OPEN_SHULKER_BOX),
                     release + ": the old Open shulker box… slot is now the Shulker boxes wheel, marked as opening a wheel");
+        } else if (release.startsWith("1.3.")) {
+            check(loaded.wheelCount == 2 && loaded.houseLook() && !loaded.lightLook() && loaded.accentChoice() == Accent.PURPLE
+                            && !loaded.elytraFlightOff() && loaded.closeBuildprintWithWheelKey,
+                    release + ": the look, accent, elytra switch and general settings load unchanged");
+            WheelConfig.Wheel boxes = loaded.wheels.get(0);
+            check(boxes.name.equals("Boxes") && boxes.selectOutside && !boxes.toggleOpen
+                            && loaded.wheels.get(1).toggleOpen && loaded.wheels.get(1).entries.get(0).holdAction,
+                    release + ": wheel settings load unchanged");
+            check(boxes.entries.get(0).control.equals(WheelActions.OPEN_SHULKER_BOX)
+                            && boxes.entries.get(1).control.equals(WheelActions.OPEN_INVENTORY_SHULKER_BOX)
+                            && boxes.entries.get(1).label.equals("Mine")
+                            && boxes.entries.get(2).control.equals(WheelActions.OPEN_ENDER_CHEST_SHULKER_BOX)
+                            && boxes.entries.get(3).control.equals(WheelActions.OPEN_ENDER_CHEST),
+                    release + ": the three shulker box wheels and Open ender chest keep their slots");
+            check(WheelActions.opensWheel(WheelActions.OPEN_INVENTORY_SHULKER_BOX) && WheelActions.opensWheel(WheelActions.OPEN_ENDER_CHEST_SHULKER_BOX),
+                    release + ": the shulker box slots still open wheels of their own");
+            WheelConfig.Entry travel = boxes.entries.get(4);
+            check(travel.isFolder() && travel.label.equals("Travel") && travel.entries.get(0).control.equals(WheelActions.ELYTRA_FLIGHT)
+                            && travel.entries.get(1).unbindKey, release + ": the folder with the elytra switch loads unchanged");
         } else {
             WheelConfig.Entry tools = loaded.wheels.get(0).entries.get(0);
             check(tools.isFolder() && tools.entries.get(1).entries.get(0).entries.get(0).control.equals("key.drop"),
@@ -167,6 +194,51 @@ public final class UpgradeTest implements FabricClientGameTest {
         check(button(client.gui.screen(), ControlPickerScreen.MINECRAFT_FOLDER).active, release + ": the control picker opens on its folders");
         client.gui.setScreen(null);
         report.put(release, Map.of("bytes", written.length(), "fields", keys(before)));
+    }
+
+    /** A real player's file: whatever it holds must load and survive a Save in the editor unchanged. */
+    private void upgradeProfile(Minecraft client, Path file) throws Exception {
+        String name = file.getFileName().toString();
+        String written = Files.readString(file);
+        Path unreadable = WheelConfig.path().resolveSibling("hotkey-wheel.json.unreadable");
+        Files.deleteIfExists(unreadable);
+        Files.writeString(WheelConfig.path(), written);
+        WheelConfig.load();
+        WheelConfig loaded = WheelConfig.get();
+        check(!Files.exists(unreadable), name + ": the file loads without being called unreadable");
+        JsonObject saved = JsonParser.parseString(written).getAsJsonObject();
+        check(loaded.wheels.size() == saved.getAsJsonArray("wheels").size() && loaded.wheelCount == saved.get("wheelCount").getAsInt(),
+                name + ": every wheel loads");
+        int slots = 0;
+        for (WheelConfig.Wheel wheel : loaded.wheels) slots += countSlots(wheel.entries);
+        int savedSlots = 0;
+        for (JsonElement wheel : saved.getAsJsonArray("wheels")) savedSlots += countSlots(wheel.getAsJsonObject().getAsJsonArray("entries"));
+        check(slots == savedSlots, name + ": all " + savedSlots + " slots and folders load");
+        check(loaded.managedBindings.keySet().equals(saved.getAsJsonObject("managedBindings").keySet()),
+                name + ": the keys it remembers are kept, including those of controls whose mod is not installed");
+        WheelEditorScreen editor = new WheelEditorScreen(null);
+        client.gui.setScreen(editor);
+        press(button(editor, "General"));
+        press(wheelTab(editor, 0));
+        press(button(editor, "Save"));
+        check(Files.readString(WheelConfig.path()).equals(written), name + ": a Save in the editor writes the file back byte for byte");
+        client.gui.setScreen(null);
+        report.put(name, Map.of("bytes", written.length(), "slots", savedSlots));
+    }
+
+    private static int countSlots(List<WheelConfig.Entry> entries) {
+        int count = 0;
+        for (WheelConfig.Entry entry : entries) count += 1 + (entry.entries == null ? 0 : countSlots(entry.entries));
+        return count;
+    }
+
+    private static int countSlots(com.google.gson.JsonArray entries) {
+        int count = 0;
+        for (JsonElement entry : entries) {
+            JsonObject slot = entry.getAsJsonObject();
+            count += 1 + (slot.has("entries") ? countSlots(slot.getAsJsonArray("entries")) : 0);
+        }
+        return count;
     }
 
     private static List<String> keys(JsonElement element) {

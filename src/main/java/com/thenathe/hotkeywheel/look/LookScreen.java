@@ -95,11 +95,11 @@ public abstract class LookScreen extends Screen {
     protected boolean titleNoteIsError() { return false; }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         Look look = Look.current();
         // The Minecraft look keeps the world in view behind a plain dim, with no blur.
         if (!look.house() && minecraft.level != null) extractTransparentBackground(graphics);
-        else super.extractBackground(graphics, mouseX, mouseY, delta);
+        else super.extractBackground(graphics);
         graphics.text(font, title, contentX, TITLE_Y, Palette.TITLE, true);
         String note = titleNote();
         if (!note.isEmpty()) {
@@ -186,7 +186,7 @@ public abstract class LookScreen extends Screen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor graphics) {
             Look look = Look.current();
             boolean hot = active && Ink.hot(this);
             look.plate(graphics, getX(), getY(), width, height, active, hot, false);
@@ -209,7 +209,7 @@ public abstract class LookScreen extends Screen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor graphics) {
             Look look = Look.current();
             look.plate(graphics, getX(), getY(), width, height, active, active && Ink.hot(this), false);
             boolean light = look.colors().light();

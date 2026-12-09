@@ -63,7 +63,9 @@ public final class LookTextField extends EditBox {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         boolean focused = isFocused();
         if (look.house()) {
             HouseColors colors = look.colors();
@@ -78,7 +80,7 @@ public final class LookTextField extends EditBox {
             int colour = look.house() ? (focused ? look.colors().text() : look.colors().textDim()) : 0xFFA0A0A0;
             Glyphs.MAGNIFIER.draw(graphics, frameX + 5, frameY + (frameHeight - Glyphs.MAGNIFIER.height()) / 2, colour);
         }
-        super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
+        super.extractWidgetRenderState(graphics);
         if (showsClear()) drawClear(graphics, overClear(mouseX, mouseY));
     }
 

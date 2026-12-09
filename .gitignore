@@ -26,3 +26,8 @@ qa/integrated-restart/
 qa/toolpouch-restart/
 qa/suite-polymer-restart/
 qa/runs/
+qa/natives-26.4/
+qa/deps/
+qa/servers/
+qa/vpf*/
+qa/minimal-light/

@@ -7,7 +7,7 @@ import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -145,9 +145,9 @@ public final class WheelIcons {
                 if (stack == null) stack = new ItemStack(item);
                 graphics.fakeItem(stack, x, y);
             } else if (glyph != null) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("hotkey_wheel", "icon/" + glyph.name()), x, y, 16, 16);
+                graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("hotkey_wheel", "icon/" + glyph.name()), x, y, 16, 16);
             } else if (!ModIcons.draw(graphics, mod, x, y)) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, MOD_FALLBACK, x, y, 16, 16);
+                graphics.blitSprite(GuiPipeline.TEXTURED, MOD_FALLBACK, x, y, 16, 16);
             }
         }
     }

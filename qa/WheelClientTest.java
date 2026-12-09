@@ -320,7 +320,7 @@ public final class WheelClientTest implements FabricClientGameTest {
                 Screen editor = client.gui.screen();
                 EditBox name = editor.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
                 name.setValue("Saved from UI");
-                button(editor, "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                button(editor, "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
                 check(WheelConfig.get().wheels.get(0).name.equals("Saved from UI"), "Editor Save persists edited wheel name");
                 client.gui.setScreen(new WheelEditorScreen(null));
                 EditBox second = client.gui.screen().children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
@@ -329,10 +329,10 @@ public final class WheelClientTest implements FabricClientGameTest {
                 check(WheelConfig.get().wheels.get(0).name.equals("Saved from UI"), "Editor Cancel leaves saved settings intact");
                 client.gui.setScreen(new WheelEditorScreen(null));
                 Screen keyEditor = client.gui.screen();
-                button(keyEditor, "General").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
-                button(keyEditor, "Cycle while open").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
-                keyEditor.keyPressed(new KeyEvent(InputConstants.KEY_G, 0, 0));
-                button(keyEditor, "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                button(keyEditor, "General").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
+                button(keyEditor, "Cycle while open").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
+                keyEditor.keyPressed(new KeyEvent(InputConstants.KEY_G, 0, 0, false));
+                button(keyEditor, "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
                 check(client.gui.screen() == keyEditor && !HotkeyWheelClient.CYCLE_KEY.matches(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_G)),
                         "Editor rejects conflicting wheel and cycle keys before applying settings");
                 keyEditor.onClose();
@@ -344,7 +344,7 @@ public final class WheelClientTest implements FabricClientGameTest {
                 Files.delete(WheelConfig.path());
                 Files.createDirectory(WheelConfig.path());
                 Files.writeString(WheelConfig.path().resolve("preserve"), "keep");
-                button(failedEditor, "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                button(failedEditor, "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
                 check(client.gui.screen() == failedEditor && WheelConfig.get().wheels.get(0).name.equals("Saved from UI"),
                         "Save failure keeps draft open and leaves current configuration unchanged");
                 check(editorError(failedEditor).startsWith("Could not save."), "Save failure says so in the editor: " + editorError(failedEditor));
@@ -352,7 +352,7 @@ public final class WheelClientTest implements FabricClientGameTest {
                 Files.delete(WheelConfig.path().resolve("preserve"));
                 Files.delete(WheelConfig.path());
                 Files.write(WheelConfig.path(), original);
-                button(failedEditor, "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                button(failedEditor, "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
                 check(WheelConfig.get().wheels.get(0).name.equals("Retry saved"),
                         "Retry commits the preserved draft (editor says: " + editorError(failedEditor) + ")");
                 client.gui.setScreen(new ControlPickerScreen(null, selected -> {}));
@@ -385,6 +385,17 @@ public final class WheelClientTest implements FabricClientGameTest {
             context.getInput().releaseKey(InputConstants.KEY_G);
             context.waitTicks(3);
             context.runOnClient(client -> check(client.gui.screen() instanceof InventoryScreen, "Small-window wheel still selects correctly"));
+            // The settings screen at the smallest common window, for the pictures checked by eye.
+            context.runOnClient(client -> client.gui.setScreen(new WheelEditorScreen(null)));
+            context.waitTicks(3);
+            context.takeScreenshot("wheel-editor-small-window");
+            context.runOnClient(client -> button(client.gui.screen(), "General").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false)));
+            context.waitTicks(3);
+            context.takeScreenshot("editor-general-small-window");
+            context.runOnClient(client -> {
+                check(client.gui.screen() instanceof WheelEditorScreen editor && editor.showingGeneral(), "Small-window editor switches to General");
+                client.gui.setScreen(null);
+            });
             report.put("passed", true);
         }
     }
@@ -404,8 +415,8 @@ public final class WheelClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             check(client.gui.screen() == null, "Outside release cancels with the option disabled");
             client.gui.setScreen(new WheelEditorScreen(null));
-            button(client.gui.screen(), "Outside wheel:").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
-            button(client.gui.screen(), "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+            button(client.gui.screen(), "Outside wheel:").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
+            button(client.gui.screen(), "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
             WheelConfig.load();
             check(WheelConfig.get().wheels.get(0).selectOutside && !WheelConfig.get().wheels.get(1).selectOutside,
                     "Outside selection saves and reloads independently per wheel");
@@ -460,7 +471,7 @@ public final class WheelClientTest implements FabricClientGameTest {
             check(client.level == null && client.player == null, "Settings regression runs before joining any world");
             client.options.guiScale().set(2);
             client.gui.setScreen(new KeyBindsScreen(null, client.options));
-            button(client.gui.screen(), "Wheels").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+            button(client.gui.screen(), "Wheels").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
             check(client.gui.screen() instanceof WheelEditorScreen, "Controls shortcut opens editor from main menu");
         });
         context.waitTicks(5);
@@ -475,12 +486,12 @@ public final class WheelClientTest implements FabricClientGameTest {
             EditBox search = (EditBox) client.gui.screen().children().stream().filter(EditBox.class::isInstance).findFirst().orElseThrow();
             search.setValue("minecraft:stone");
             check(client.gui.screen().children().size() > 4, "Icon picker searches blocks before joining a world");
-            button(client.gui.screen(), "Stone").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+            button(client.gui.screen(), "Stone").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
             check(selectedIcon[0].equals("minecraft:stone") && client.gui.screen() instanceof WheelEditorScreen,
                     "Main-menu icon choice accepts the block and returns to editor");
             EditBox name = (EditBox) client.gui.screen().children().stream().filter(EditBox.class::isInstance).findFirst().orElseThrow();
             name.setValue("Configured before world");
-            button(client.gui.screen(), "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+            button(client.gui.screen(), "Save").onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
             check(WheelConfig.get().wheels.get(0).name.equals("Configured before world"), "Settings save before joining a world");
             check(client.gui.screen() instanceof KeyBindsScreen, "Main-menu editor returns to Controls");
             if (FabricLoader.getInstance().isModLoaded("modmenu")) {

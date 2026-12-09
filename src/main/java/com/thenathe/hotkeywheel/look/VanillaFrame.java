@@ -1,7 +1,7 @@
 package com.thenathe.hotkeywheel.look;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 /** The Minecraft look's pieces, cut from Minecraft's own sprites by id so resource packs restyle them. */
@@ -24,7 +24,7 @@ public final class VanillaFrame {
     }
 
     public static void sprite(GuiGraphicsExtractor graphics, Identifier sprite, int x, int y, int width, int height) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);
+        graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, width, height);
     }
 
     /**
@@ -54,6 +54,6 @@ public final class VanillaFrame {
     }
 
     private static void creative(GuiGraphicsExtractor graphics, int x, int y, int u, int v, int width, int height) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, CREATIVE_TEXTURE, x, y, u, v, width, height, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, CREATIVE_TEXTURE, x, y, u, v, width, height, 256, 256);
     }
 }

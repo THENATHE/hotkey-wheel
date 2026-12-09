@@ -36,7 +36,7 @@ public class PlateButton extends Button {
     protected boolean isChosen() { return chosen.getAsBoolean(); }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor graphics) {
         Look look = Look.current();
         boolean chosenNow = isChosen();
         boolean hot = active && !chosenNow && Ink.hot(this);

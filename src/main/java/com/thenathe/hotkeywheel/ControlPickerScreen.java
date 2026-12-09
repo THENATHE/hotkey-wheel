@@ -300,8 +300,10 @@ public final class ControlPickerScreen extends LookScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        super.extractRenderState(graphics);
         Look look = Look.current();
         int count = (int) filtered.stream().filter(row -> row.option() != null).count();
         String summary = !query.isBlank() ? count + " matching controls in all folders"

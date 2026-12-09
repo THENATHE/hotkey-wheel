@@ -19,8 +19,7 @@ public abstract class KeyBindsEntryMixin {
 
     // After the row has placed its buttons for this frame, so the marker follows the key button.
     @Inject(method = "extractContent", at = @At("TAIL"))
-    private void hotkeyWheel$markWheelControl(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered,
-                                              float partialTick, CallbackInfo callback) {
-        ControlsMarker.draw(graphics, key, changeButton, mouseX, mouseY, hovered);
+    private void hotkeyWheel$markWheelControl(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo callback) {
+        ControlsMarker.draw(graphics, key, changeButton, graphics.mouseX(), graphics.mouseY(), hovered);
     }
 }
